@@ -3134,7 +3134,7 @@ function visitEditorHtml(pl, v){
     +     '<button class="small" data-act="visit:photo" data-id="' + pl.id + '" data-vid="' + v.id + '" data-src="gal">🖼 از گالری / فایل</button>'
     +   '</div>'
     +   '<div class="vs-photos" data-photos="' + v.id + '">' + phs + '</div>'
-    +   '<div class="hint">عکس‌ها روی گوشی فشرده می‌شوند (حداکثر ۱۲۸۰ پیکسل) و در حافظهٔ امن دستگاه می‌مانند.</div>'
+    +   '<div class="hint">عکس‌ها روی گوشی فشرده می‌شوند (حداکثر ۲۰۴۸ پیکسل) و در حافظهٔ امن دستگاه می‌مانند.</div>'
     + '</div>'
     + '<div class="vs-sec"><div class="vs-st">امضای کشاورز</div>' + sig
     +   '<div class="vs-foot">'
@@ -3610,12 +3610,12 @@ function vCompress(file){
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const MAX = 1280;
+      const MAX = 2048;   /* چاپ A4 در ۱۵۰ DPI بی‌نقص؛ ~۲۵۰–۴۰۰KB هر عکس */
       const sc = Math.min(1, MAX / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(b => { URL.revokeObjectURL(url); res(b); }, 'image/jpeg', 0.7);
+      c.toBlob(b => { URL.revokeObjectURL(url); res(b); }, 'image/jpeg', 0.85);
     };
     img.onerror = () => { URL.revokeObjectURL(url); res(null); };
     img.src = url;
