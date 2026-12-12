@@ -811,6 +811,55 @@
            opacity:0; pointer-events:none; transition:opacity .22s, transform .22s; z-index:9999;
            max-width:90vw; text-align:center}
   .v-toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+  /* ── ۲٫۷٫۰: پروژه‌ها با اسکرول داخلی و جستجو ── */
+  .proj-search{width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:12.5px; margin-bottom:6px; background:#fff; color:var(--ink)}
+  .proj-search:focus{outline:2px solid var(--green); outline-offset:0; border-color:var(--green)}
+  .proj-scroll{max-height:min(56vh, 520px); overflow-y:auto; padding-inline-end:2px}
+
+  /* ── ۲٫۷٫۰: منوی «⋮ بیشتر» ── */
+  .more-wrap{position:relative; display:inline-block}
+  .more-menu{position:absolute; z-index:60; inset-block-start:calc(100% + 4px); inset-inline-end:0; min-width:210px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(16,32,24,.18); padding:6px; display:flex; flex-direction:column; gap:4px}
+  .more-menu[hidden]{display:none}
+  .more-menu .small{width:100%; text-align:start; justify-content:flex-start; background:#fff; border-color:transparent}
+  .more-menu .small:hover{background:var(--surface-2,#eef3ee); border-color:var(--line)}
+  .more-menu .danger{color:var(--red)}
+  .proj-actions{display:flex; flex-direction:column; align-items:stretch}
+  .proj-actions .more-wrap{width:100%}
+  .proj-actions [data-act="more:toggle"]{width:100%}
+  .proj-actions .more-menu{inset-inline:0; min-width:0; width:100%}
+
+  /* ── ۲٫۷٫۰: نوار نقشه — گروه‌بندی ── */
+  .mpg{display:flex; align-items:center; gap:6px; padding-inline:8px; border-inline-start:1px solid var(--line); flex:0 0 auto}
+  .mpg:first-of-type{border-inline-start:0; padding-inline-start:0}
+  .mpg-l{font-size:11px; color:var(--muted); white-space:nowrap}
+
+  .vs-savehint{font-size:11.5px; color:var(--muted); margin-top:14px}
+  /* ── ۲٫۷٫۰: پایین پنل بازدید ── */
+  .vs-actions{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; padding-top:14px; border-top:1px solid var(--line)}
+  .vs-save{font-size:15px; padding:12px 22px; border-radius:12px; min-height:52px}
+  .vs-actions .vs-del{min-height:52px}
+  @media (max-width:640px){ .vs-actions{flex-direction:column-reverse; align-items:stretch} .vs-save{width:100%} .vs-actions .vs-del{width:100%} }
+
+  /* ── ۲٫۷٫۰: بخش‌های جمع‌شوندهٔ برگهٔ بازدید ── */
+  .vs-fold{border:1px solid var(--line); border-radius:10px; margin-top:2px}
+  .vs-fold > summary{list-style:none; cursor:pointer; padding:9px 10px; font-weight:600; font-size:13px; display:flex; align-items:center; gap:8px; user-select:none}
+  .vs-fold > summary::-webkit-details-marker{display:none}
+  .vs-fold > summary::after{content:'⌄'; margin-inline-start:auto; color:var(--faint,#8aa); transition:transform .18s}
+  .vs-fold[open] > summary::after{transform:rotate(180deg)}
+  .vs-fold-b{padding:0 10px 10px}
+  .vs-fold .badge{background:var(--surface-2,#eef3ee); border-radius:999px; font-size:11px; padding:1px 9px}
+
+  /* ── ۲٫۷٫۰: نوار افزودن قطعه ── */
+  .addplotbar{display:flex; justify-content:center; margin:0 0 10px}
+  .addplotbar .primary{min-width:240px; min-height:48px; font-size:14px}
+
+  /* ── ۲٫۷٫۰: کشوی «ابزارها و پشتیبان» ── */
+  .acc-inner{border:1px solid var(--line); border-radius:10px; margin:0 16px 12px; overflow:hidden}
+  .acc-inner > summary{list-style:none; cursor:pointer; padding:10px 12px; font-weight:600; font-size:13px; background:var(--surface-2,#f2f7f3); display:flex; align-items:center; gap:8px; user-select:none}
+  .acc-inner > summary::-webkit-details-marker{display:none}
+  .acc-inner > summary::after{content:'⌄'; margin-inline-start:auto; color:var(--faint,#8aa); transition:transform .18s}
+  .acc-inner[open] > summary::after{transform:rotate(180deg)}
+  .acc-inner-b{padding:12px}
 </style>
 </head>
 <body>
@@ -845,7 +894,9 @@
     <div>
       <div class="card">
         <h2>پروژه‌ها <span class="badge" id="projCount">0</span></h2>
-        <div id="projList"><div class="empty">هنوز پروژه‌ای نساخته‌اید</div></div>
+        <input type="text" id="projSearch" class="proj-search" placeholder="جستجوی پروژه… (نام، محصول، کشاورز، سال)" data-input="proj:search" autocomplete="off" aria-label="جستجوی پروژه">
+        <div id="projList" class="proj-scroll"><div class="empty">هنوز پروژه‌ای نساخته‌اید</div></div>
+        <div id="projNoHit" class="empty u-hidden">نتیجه‌ای برای این جستجو یافت نشد.</div>
         <div class="u-mt8" id="projTotal"></div>
         <div class="row u-mt10">
           <button class="primary u-flex1" data-act="proj:add">+ پروژه جدید</button>
@@ -863,7 +914,9 @@
         <div class="hint">پشتیبان کامل شامل اطلاعات محرمانه، عکس‌ها و امضاهاست؛ آن را در جای امن نگه دارید. همگام‌سازی ابری خودکار عکس‌ها را منتقل نمی‌کند.</div>
       </div>
 
-      <details class="card fold" id="syncCard"><summary class="fold-sum"><h2>همگام‌سازی گوشی ↔ کامپیوتر <span class="badge chip-blue">دستی و امن</span></h2></summary>
+      <details class="card fold" id="toolsCard"><summary class="fold-sum"><h2>⚙️ ابزارها و پشتیبان</h2></summary>
+      <details class="acc-inner" id="syncCard"><summary><span>☁️ همگام‌سازی (فایل دستی و سرور ابری)</span><span class="badge chip-blue">دستی و امن</span></summary>
+      <div class="acc-inner-b">
         <div class="hint u-lh195">
           داده‌ها فقط روی خود دستگاه ذخیره می‌شوند؛ برای دیدن اطلاعاتِ نسخهٔ قدیمی یا کامپیوتر روی گوشی،
           <b>فایل همگام‌سازی</b> بگیرید و در دستگاه دیگر وارد کنید. ادغام، چیزی را پاک نمی‌کند و
@@ -950,9 +1003,11 @@
           نسخهٔ قدیمی دفترچه را باز کردید؟ همان‌جا <b>«پشتیبان JSON»</b> بگیرید و اینجا «بازیابی GeoJSON/JSON» یا
           «آوردن فایل» را بزنید — همهٔ پروژه‌ها و قطعه‌ها منتقل می‌شوند.
         </div>
+      </div>
       </details>
 
-      <details class="card fold" id="autoCard"><summary class="fold-sum"><h2>کار آفلاین و ذخیرهٔ خودکار <span class="badge" id="autoBadge">—</span></h2></summary>
+      <details class="acc-inner" id="autoCard"><summary><span>کار آفلاین و ذخیرهٔ خودکار</span><span class="badge" id="autoBadge">—</span></summary>
+      <div class="acc-inner-b">
         <div id="autoBody"><div class="hint">در حال بررسی…</div></div>
         <div class="u-hr-tight"></div>
         <div class="hint u-fs115">
@@ -963,18 +1018,30 @@
           <button class="small" data-act="app:check">🔄 بررسی به‌روزرسانی</button>
           <button class="small primary" data-act="app:force">⬆ به‌روزرسانی کامل</button>
         </div>
+      </div>
       </details>
 
-      <details class="card fold" id="guideCard"><summary class="fold-sum"><h2>راهنمای سریع</h2></summary>
-        <div class="hint u-lh2">
-          ۱) هر پروژه = یک پرونده (مثلاً «گندم – مزرعه شماره ۳ – ۱۴۰۵»).<br>
-          ۲) در هر پروژه، برای هر زمین یک «قطعه» بسازید.<br>
-          ۳) مختصات را از گوشی/GPS/اکسل کپی و در کادر بچسبانید؛ یا در شکل شماتیک: رأس را بکشید، روی فضای خالی کلیک کنید (افزودن نقطه)، دوبار کلیک (حذف نقطه).<br>
-          ۳-۱) با <b>+ حفره</b> می‌توانید منطقهٔ کسرشده (جاده، ساختمان، درخت) را رسم کنید.<br>
-          ۳-۲) با <b>🔓 قفل رأس‌ها</b> از جابه‌جایی تصادفی روی موبایل جلوگیری کنید.<br>
-          ۴) خروجی اصلی: <b>GeoJSON</b> با سیستم <b>EPSG:4326</b>، حلقهٔ بسته و جهت استاندارد؛ اضافه: <b>KML</b>، <b>CSV</b>، پشتیبان <b>JSON</b>.<br>
-          ۵) ارقام فارسی تاریخ‌ها در GeoJSON خودکار به لاتین تبدیل می‌شوند.
+      <details class="acc-inner" id="guideCard"><summary><span>راهنمای سریع</span></summary>
+      <div class="acc-inner-b">
+        <div class="hint u-lh195">
+          ۱) «+ پروژه جدید» بزنید؛ برای هر زمین یک «قطعه» بسازید.<br>
+          ۲) مختصات را از گوشی/GPS/اکسل بچسبانید (یا در نقشه رأس‌ها را رسم کنید؛ <b>+ حفره</b> برای کسر مناطق و <b>🔓 قفل رأس‌ها</b> برای جلوگیری از جابه‌جایی تصادفی).<br>
+          ۳) هر چند وقت یک‌بار <b>«پشتیبان کامل»</b> بگیرید (شامل عکس و امضا).<br>
+          ۴) خروجی اصلی: <b>GeoJSON</b> (استاندارد EPSG:4326)؛ برای گزارش، در هر بازدید «⬇ ورد» را بزنید.<br>
+          ۵) روی چند دستگاه، «کد همگام‌سازی» را یکسان بگذارید — بخش همگام‌سازی داخل همین کشو.
         </div>
+      </div>
+      </details>
+
+      <details class="acc-inner" id="exportAllCard"><summary><span>📤 خروجی همهٔ پروژه‌ها</span></summary>
+      <div class="acc-inner-b">
+        <div class="row">
+          <button class="small primary u-flex1" data-act="exp:allGeo">GeoJSON همهٔ پروژه‌ها</button>
+          <button class="small u-flex1" data-act="exp:allKml">KML همهٔ پروژه‌ها</button>
+          <button class="small" data-act="exp:allCsv">CSV همهٔ پروژه‌ها</button>
+        </div>
+      </div>
+      </details>
       </details>
     </div>
 
@@ -1006,14 +1073,25 @@
       <option value="custom">سرور دلخواه…</option>
     </select>
     <span class="sp"></span>
-    <button data-act="mp:fitProject">نمایش پروژهٔ جاری</button>
-    <button data-act="mp:fitAll">همهٔ پروژه‌ها</button>
-    <button data-act="mp:locate">موقعیت من</button>
-    <button id="mpLblBtn" data-act="mp:toggleLabels">نام و مساحت: روشن</button>
-    <button id="mpFieldBtn" data-act="field:toggle">🛰 حالت صحرا</button>
-    <button data-act="mp:togglePanel">پنل دانلود</button>
-    <button data-act="mp:newPlot" id="mpBtnNew" title="ساخت قطعه با لمس نقشه">＋ قطعهٔ جدید</button>
-    <button data-act="mp:openEdit" id="mpBtnEdit" title="ویرایش رأس‌ها (یا ۱٫۵ ثانیه روی نقشه نگه دار)">✏️ ویرایش رأس</button>
+    <span class="mpg"><span class="mpg-l">نمایش</span>
+      <button data-act="mp:fitProject">نمایش پروژهٔ جاری</button>
+      <button data-act="mp:fitAll">همهٔ پروژه‌ها</button>
+      <button data-act="mp:locate">موقعیت من</button>
+      <button id="mpLblBtn" data-act="mp:toggleLabels">نام و مساحت: روشن</button>
+    </span>
+    <span class="mpg"><span class="mpg-l">رسم و ویرایش</span>
+      <button data-act="mp:newPlot" id="mpBtnNew" title="ساخت قطعه با لمس نقشه">＋ قطعهٔ جدید</button>
+      <button data-act="mp:openEdit" id="mpBtnEdit" title="ویرایش رأس‌ها (یا ۱٫۵ ثانیه روی نقشه نگه دار)">✏️ ویرایش رأس</button>
+    </span>
+    <span class="mpg"><span class="mpg-l">ابزار</span>
+      <button id="mpFieldBtn" data-act="field:toggle">🛰 حالت صحرا</button>
+      <div class="more-wrap">
+        <button class="small" data-act="more:toggle" aria-expanded="false" title="بیشتر">⋮ بیشتر</button>
+        <div class="more-menu" hidden>
+          <button class="small" data-act="mp:togglePanel">📥 پنل دانلود (کاشی‌های آفلاین)</button>
+        </div>
+      </div>
+    </span>
   </div>
 
   <div class="mpbar" id="mpZoom">
@@ -1168,7 +1246,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.6.3';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.7.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1807,12 +1885,13 @@ function render(){
 
   blocks.push(generalCardHtml(p));
 
+  blocks.push('<div class="addplotbar"><button class="primary" data-act="plot:add">+ افزودن قطعه به این پروژه</button></div>');
   p.plots.forEach((pl, i)=>{ blocks.push(plotCardHtml(pl, i)); });
 
   blocks.push(offlineCardHtml(p));
 
-  blocks.push(toolsCardHtml());
   d.innerHTML = blocks.join('');
+  try{ applyProjFilter(); }catch(e){}
   try{ if(typeof hydrateVisits === 'function') setTimeout(hydrateVisits, 0); }catch(e){}
   updateProjectsTotal();
   try{ if(typeof MP !== 'undefined' && MP && MP.renderSumBar) MP.renderSumBar(); }catch(e){}
@@ -1876,15 +1955,20 @@ function projCardHtml(p, totalHa, completePlots){
           <textarea class="u-textarea-lg"
             data-input="proj:field" data-key="notes" placeholder="مثلاً: طبقه بذری مادری، مجوز شماره …">${esc(p.notes)}</textarea>
         </div>
-        <div>
-          <button class="small primary u-w100 u-mb6 c-white" data-act="exp:projGeo">⬇ خروجی GeoJSON این پروژه</button>
-          <button class="small u-w100 u-mb6" data-act="exp:projKml">خروجی KML (گوگل ارث)</button>
-          <button class="small u-w100 u-mb6" data-act="exp:projCsv">خروجی CSV (اکسل)</button>
-          <button class="small u-w100 u-mb6" data-act="exp:projZip">⬇ GeoJSON تک‌تک قطعات</button>
-          <button class="small u-w100 u-mb6" data-act="exp:projJson">پشتیبان JSON این پروژه</button>
+        <div class="proj-actions">
+          <button class="small primary u-w100 u-mb6" data-act="exp:projPrint">🖨 چاپ / PDF</button>
           <button class="small u-w100 u-mb6" data-act="fullBackup:exportProject">پشتیبان کامل این پروژه (با عکس و امضا)</button>
-          <button class="small u-w100 u-mb6" data-act="exp:projPrint">چاپ / PDF</button>
-          <button class="small danger u-w100" data-act="proj:delete">حذف پروژه</button>
+          <div class="more-wrap">
+            <button class="small u-w100" data-act="more:toggle" aria-expanded="false">⋮ بیشتر</button>
+            <div class="more-menu" hidden>
+              <button class="small" data-act="exp:projGeo">⬇ خروجی GeoJSON این پروژه</button>
+              <button class="small" data-act="exp:projKml">خروجی KML (گوگل ارث)</button>
+              <button class="small" data-act="exp:projCsv">خروجی CSV (اکسل)</button>
+              <button class="small" data-act="exp:projZip">⬇ GeoJSON تک‌تک قطعات</button>
+              <button class="small" data-act="exp:projJson">پشتیبان JSON این پروژه</button>
+              <button class="small danger" data-act="proj:delete">حذف پروژه</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>`;
@@ -1907,13 +1991,16 @@ function plotCardHtml(pl, i){
         <div class="name">قطعه ${i+1}: ${esc(pl.name||'بدون نام')}</div>
         <div class="row">
           <button class="small" data-act="plot:rename" data-id="${pl.id}">تغییر نام</button>
-          <button class="small danger" data-act="plot:delete" data-id="${pl.id}">حذف</button>
+          <div class="more-wrap">
+            <button class="small" data-act="more:toggle" aria-expanded="false" title="بیشتر">⋮ بیشتر</button>
+            <div class="more-menu" hidden>
+              <button class="small" data-act="plot:geo" data-id="${pl.id}">⬇ GeoJSON این قطعه</button>
+              <button class="small" data-act="plot:kml" data-id="${pl.id}">🌍 KML این قطعه</button>
+              <button class="small" data-act="plot:csv" data-id="${pl.id}">CSV</button>
+              <button class="small danger" data-act="plot:delete" data-id="${pl.id}">حذف قطعه</button>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="row u-my6-2">
-        <button class="small primary u-flex1" data-act="plot:geo" data-id="${pl.id}">⬇ GeoJSON این قطعه</button>
-        <button class="small u-flex1" data-act="plot:kml" data-id="${pl.id}">🌍 KML این قطعه</button>
-        <button class="small" data-act="plot:csv" data-id="${pl.id}">CSV</button>
       </div>
       <div class="split">
         <div>
@@ -1962,21 +2049,6 @@ function plotCardHtml(pl, i){
         <div class="sketch-slot">${sketch(pl)}</div>
       </div>
       ${visitsHtml(pl)}
-    </div>`;
-}
-
-/* ── کارت دکمه‌های پایانی ── */
-function toolsCardHtml(){
-  return `<div class="card">
-      <div class="row">
-        <button class="primary" data-act="plot:add">+ افزودن قطعه به این پروژه</button>
-        <button class="primary" data-act="exp:projGeo">GeoJSON این پروژه</button>
-        <button class="primary" data-act="exp:allGeo">GeoJSON همهٔ پروژه‌ها</button>
-        <button data-act="exp:projKml">KML این پروژه</button>
-        <button data-act="exp:allKml">KML همهٔ پروژه‌ها</button>
-        <button data-act="exp:projCsv">CSV این پروژه</button>
-        <button data-act="exp:allCsv">CSV همهٔ پروژه‌ها</button>
-      </div>
     </div>`;
 }
 
@@ -2975,20 +3047,21 @@ function visitEditorHtml(pl, v){
     : '<div class="vs-sig"><canvas data-sigcvx="' + v.id + '"></canvas></div>'
       + '<div class="vs-sigmeta">کارشناس فنی با انگشت امضا کند، بعد «ثبت امضا» را بزنید.</div>';
 
+  const foldS = foldState('s:' + v.id), foldR = foldState('r:' + v.id);
+  const nS = (v.samples || []).filter(x => x).length, nR = (v.recs || []).filter(x => x).length;
   return '<div class="vs-editor">'
     + '<div class="vs-eh"><b>' + W.sheet + ' — ' + esc(vGet(v, 'f:date') || vToday()) + '</b><span class="sp"></span>'
     +   '<button class="small" data-act="visit:word" data-id="' + pl.id + '" data-vid="' + v.id + '">⬇ فایل ورد</button>'
-    +   '<button class="small danger" data-act="visit:del" data-id="' + pl.id + '" data-vid="' + v.id + '">' + W.del + '</button>'
     +   '<button class="small" data-act="visit:close" data-id="' + pl.id + '" data-vid="' + v.id + '">بستن</button>'
     + '</div>'
     + '<div class="vs-eb">' + copyBar + secs
     + ((v.photos||[]).length || (v.sig && !v.sig.refused) || v.sigExpert ? '<div class="vs-warn">عکس‌ها و تصویر امضا میان دستگاه‌ها منتقل نمی‌شوند؛ برای گزارش کامل، از دستگاه ثبت‌کننده خروجی ورد بگیرید.</div>' : '')
     + '<div class="vs-sec"><div class="vs-st">آفت‌ها، بیماری‌ها و علف‌های هرز</div>' + pests
     +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="p">+ افزودن ردیف</button></div>'
-    + '<div class="vs-sec"><div class="vs-st">نمونهٔ ارسالی و نتیجهٔ آزمایشگاه</div>' + (samples || '')
-    +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="s">+ افزودن نمونه</button></div>'
-    + '<div class="vs-sec"><div class="vs-st">توصیه‌های ابلاغی</div>' + (recs || '')
-    +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="r">+ افزودن توصیه</button></div>'
+    + '<details class="vs-fold" data-fold="s:' + v.id + '"' + (foldS ? ' open' : '') + '><summary>نمونهٔ ارسالی و نتیجهٔ آزمایشگاه <span class="badge">' + vFa(nS) + '</span></summary><div class="vs-fold-b">' + (samples || '')
+    +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="s">+ افزودن نمونه</button></div></details>'
+    + '<details class="vs-fold" data-fold="r:' + v.id + '"' + (foldR ? ' open' : '') + '><summary>توصیه‌های ابلاغی <span class="badge">' + vFa(nR) + '</span></summary><div class="vs-fold-b">' + (recs || '')
+    +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="r">+ افزودن توصیه</button></div></details>'
     + '<div class="vs-sec"><div class="vs-st">' + W.photos + ' (' + vFa((v.photos || []).length) + ' از ' + vFa(V_MAX_PHOTOS) + ')</div>'
     +   '<div class="vs-foot">'
     +     '<button class="small primary" data-act="visit:photo" data-id="' + pl.id + '" data-vid="' + v.id + '" data-src="cam">📷 گرفتن عکس</button>'
@@ -3008,6 +3081,11 @@ function visitEditorHtml(pl, v){
     +     '<button class="small primary" data-act="visit:signX" data-id="' + pl.id + '" data-vid="' + v.id + '">ثبت امضا</button>'
     +     '<button class="small" data-act="visit:signXClear" data-id="' + pl.id + '" data-vid="' + v.id + '">پاک کردن امضا</button>'
     +   '</div></div>'
+    + '<div class="vs-savehint">تغییرات هنگام تایپ خودکار ذخیره می‌شوند؛ این دکمه ذخیره را قطعی می‌کند و پنل را می‌بندد.</div>'
+    + '<div class="vs-actions">'
+    +   '<button class="primary vs-save" data-act="visit:saveClose" data-id="' + pl.id + '" data-vid="' + v.id + '">✓ ذخیره و بستن</button>'
+    +   '<button class="small danger vs-del" data-act="visit:del" data-id="' + pl.id + '" data-vid="' + v.id + '">' + W.del + '</button>'
+    + '</div>'
     + '</div></div>';
 }
 
@@ -3023,6 +3101,49 @@ function visitOpen(plotId, vid){
   V_OPEN = (V_OPEN === vid) ? null : vid;
   render();
 }
+/* ── ۲٫۷٫۰: ابزارهای کمکی رابط ── */
+const FA_DIG = '۰۱۲۳۴۵۶۷۸۹', AR_DIG = '٠١٢٣٤٥٦٧٨٩';
+function normFa(s){ s = String(s || '').toLowerCase(); let out = ''; for(const ch of s){ const i = FA_DIG.indexOf(ch); if(i >= 0){ out += i; continue; } const j = AR_DIG.indexOf(ch); if(j >= 0){ out += j; continue; } out += ch; } return out; }
+function applyProjFilter(){
+  const box = document.getElementById('projList'); if(!box) return;
+  const inp = document.getElementById('projSearch');
+  const q = normFa((inp && inp.value) || '').trim();
+  let hits = 0;
+  box.querySelectorAll('.proj-item').forEach(el => {
+    const ok = !q || normFa(el.textContent).includes(q);
+    el.style.display = ok ? '' : 'none';
+    if(ok) hits++;
+  });
+  const noHit = document.getElementById('projNoHit');
+  if(noHit) noHit.classList.toggle('u-hidden', !q || hits !== 0);
+}
+const VS_FOLD_KEY = 'seed_vsfold_v1';
+function foldMap(){ try{ return JSON.parse(localStorage.getItem(VS_FOLD_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function foldState(k){ const o = foldMap(); return !!(o && o[k] === 1); }
+function foldSet(k, on){ try{ const o = foldMap(); o[k] = on ? 1 : 0; localStorage.setItem(VS_FOLD_KEY, JSON.stringify(o)); }catch(e){} }
+function moreToggle(btn){
+  const wrap = btn.closest('.more-wrap'); if(!wrap) return;
+  const menu = wrap.querySelector('.more-menu'); if(!menu) return;
+  const willOpen = menu.hidden;
+  document.querySelectorAll('.more-menu').forEach(m => {
+    m.hidden = true;
+    const b = m.closest('.more-wrap') && m.closest('.more-wrap').querySelector('[data-act="more:toggle"]');
+    if(b) b.setAttribute('aria-expanded', 'false');
+  });
+  menu.hidden = !willOpen;
+  btn.setAttribute('aria-expanded', String(willOpen));
+}
+function visitSaveClose(){
+  try{ save(); }catch(e){}
+  let syncing = false;
+  try{ if(GS.auto && gsReady()){ clearTimeout(GS.timer); gsPush(false); syncing = true; } }catch(e){}
+  const offline = (typeof navigator !== 'undefined') && navigator.onLine === false;
+  const msg = syncing ? 'ذخیره شد ✓ — در حال همگام‌سازی با سرور…'
+            : (offline ? 'ذخیره شد ✓ (آفلاین؛ بعداً همگام می‌شود)' : 'ذخیره شد ✓');
+  try{ vToast(msg, 2800); }catch(e){}
+  visitClose();
+}
+
 function visitClose(){ V_OPEN = null; render(); }
 async function visitDel(plotId, vid){
   const pl = vPlot(plotId); if (!pl) return;
@@ -5296,60 +5417,7 @@ window.addEventListener('load', ()=>{ setTimeout(()=>{
   gsRender(); gsRenderBeat();
 }, 2500); });
 
-/* ---------- عملیات ---------- */
-/* ---------- موبایل: انتقال کارت‌های تنظیمات به پایین و کشویی کردن ---------- */
-const ACC_IDS = ['syncCard', 'autoCard', 'guideCard'];
-function initMobileAcc(){
-  const grid = document.querySelector('#docView .grid');
-  if(!grid) return;
-  const narrow = matchMedia('(max-width:860px)').matches;
-  ACC_IDS.forEach(id=>{
-    let el = document.getElementById(id);
-    if(!el) return;
-    if(el.tagName !== 'DETAILS'){
-      // تبدیل کارت به <details> با عنوان کشویی
-      const card = el;
-      const home = { parent: card.parentNode, next: card.nextSibling };
-      const det = document.createElement('details');
-      det.className = 'card acc';
-      det.id = id;
-      det._home = home;
-      const h2 = card.querySelector('h2');
-      const sum = document.createElement('summary');
-      sum.innerHTML = h2 ? h2.innerHTML : 'تنظیمات';
-      if(h2) h2.remove();
-      const body = document.createElement('div');
-      body.className = 'accb';
-      while(card.firstChild) body.appendChild(card.firstChild);
-      det.appendChild(sum); det.appendChild(body);
-      card.replaceWith(det);
-      // یادآوری وضعیت باز/بسته
-      det.addEventListener('toggle', ()=>{
-        try{ localStorage.setItem('acc_' + id, det.open ? '1' : '0'); }catch(e){}
-      });
-      el = det;
-    }
-    const saved = (()=>{ try{ return localStorage.getItem('acc_' + id); }catch(e){ return null; } })();
-    if(narrow){
-      el.open = saved === '1';
-      el.style.gridColumn = '1 / -1';
-      grid.appendChild(el);                       // به پایین صفحه
-    } else {
-      el.open = saved === '1';   // پیش‌فرض بسته — ستون کناری مرتب بماند
-      el.style.gridColumn = '';
-      const home = el._home;
-      if(home && home.parent){
-        if(home.next && home.next.parentNode === home.parent) home.parent.insertBefore(el, home.next);
-        else home.parent.appendChild(el);
-      }
-    }
-  });
-}
-try{
-  const mq = matchMedia('(max-width:860px)');
-  const onMq = ()=>initMobileAcc();
-  if(mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
-}catch(e){}
+/* ---------- ۲٫۷٫۰: کشوی واحد «ابزارها و پشتیبان» به‌صورت ثابت در HTML است؛ نیازی به جابه‌جایی نیست ---------- */
 
 /* ================= به‌روزرسانی برنامه با یک رفرش ================= */
 let UPD = { busy:false, latest:null };
@@ -5462,10 +5530,8 @@ window.addEventListener('load', ()=>{
 });
 
 (async function abInit(){
-  try{ initMobileAcc(); }catch(e){}
-  await abRestoreFolder();
+  try{ await abRestoreFolder(); }catch(e){}
   renderAutoCard();
-  try{ initMobileAcc(); }catch(e){}
   let fromLink = false;
   try{ fromLink = gsApplyLinkSetup(); }catch(e){}
   try{ gsRender(); }catch(e){}
@@ -8413,6 +8479,7 @@ render();
     /* ── نمایش و ناوبری ── */
     'view:doc': el => setView('doc'),
     'view:map': el => setView('map'),
+    'more:toggle': el => moreToggle(el),
 
     /* ── دادهٔ نمونه ── */
     'data:demo': el => demoData(),
@@ -8549,6 +8616,7 @@ render();
     'visit:add': el => visitAdd(el.dataset.id),
     'visit:open': el => visitOpen(el.dataset.id, el.dataset.vid),
     'visit:close': el => visitClose(),
+    'visit:saveClose': el => visitSaveClose(),
     'visit:del': el => visitDel(el.dataset.id, el.dataset.vid),
     'visit:pick': el => visitPick(el),
     'visit:addRow': el => visitAddRow(el.dataset.id, el.dataset.vid, el.dataset.list),
@@ -8578,6 +8646,7 @@ render();
     'plot:points': el => updatePlotPoints(el.dataset.id, el.value),
     'hole:points': el => updateHolePoints(el.dataset.id, +el.dataset.i, el.value),
     'om:radius': el => setOfflineOpt('radius', el.value),
+    'proj:search': () => { try{ applyProjFilter(); }catch(e){} },
     'visit:field': el => vSet(el.dataset.id, el.dataset.vid, el.dataset.k, el.value),
   };
 
@@ -8628,13 +8697,29 @@ render();
     document.addEventListener('input',  ev => walkEvent(ev, INPUTS, 'input'));
     document.addEventListener('change', ev => walkEvent(ev, CHANGES, 'change'));
     document.addEventListener('click', ev => {
+      if(!(ev.target && ev.target.closest && ev.target.closest('.more-wrap'))){
+        document.querySelectorAll('.more-menu:not([hidden])').forEach(m => {
+          m.hidden = true;
+          const b = m.closest('.more-wrap') && m.closest('.more-wrap').querySelector('[data-act="more:toggle"]');
+          if(b) b.setAttribute('aria-expanded', 'false');
+        });
+      }
       let el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
       while(el){
         runAction(el, ev);
         if(ev.cancelBubble) break;                       // اگر خودش جلوی انتشار را گرفت
         el = el.parentElement ? el.parentElement.closest('[data-act]') : null;
       }
+      const inner = ev.target && ev.target.closest ? ev.target.closest('.more-menu') : null;
+      if(inner){ inner.hidden = true; const b = inner.closest('.more-wrap') && inner.closest('.more-wrap').querySelector('[data-act="more:toggle"]'); if(b) b.setAttribute('aria-expanded','false'); }
     });
+    document.addEventListener('keydown', ev => {
+      if(ev.key === 'Escape') document.querySelectorAll('.more-menu:not([hidden])').forEach(m => { m.hidden = true; });
+    });
+    document.addEventListener('toggle', ev => {
+      const t = ev.target;
+      if(t && t.classList && t.classList.contains('vs-fold') && t.dataset && t.dataset.fold){ foldSet(t.dataset.fold, !!t.open); }
+    }, true);
   }
 
   /* آخرین کارِ برنامه: وصل‌کردن شنونده. (این فایل آخرین فایل است، پس بعد از
