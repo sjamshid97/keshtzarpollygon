@@ -2,12 +2,12 @@
 // فقط همان چند درخواستی را جواب می‌دهد که برنامه می‌فرستد؛ به اینترنت وصل نمی‌شود.
 import http from 'http';
 export async function fakeSupabase() {
-  const S = { rows: new Map(), hist: [], log: [], id: 0, down: false };
+  const S = { rows: new Map(), hist: [], log: [], id: 0, down: false, files: new Map() };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
     'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'access-control-expose-headers': '*' };
   const send = (r, code, obj) => { r.writeHead(code, { ...cors, 'content-type': 'application/json' }); r.end(JSON.stringify(obj)); };
   const srv = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); const chunks = [];
-    q.on('data', c => chunks.push(c)); q.on('end', () => { const body = Buffer.concat(chunks).toString('utf8');
+    q.on('data', c => chunks.push(c)); q.on('end', () => { const raw = Buffer.concat(chunks); const body = raw.toString('utf8');
       if (S.down) { q.socket.destroy(); return; }
       if (q.method === 'OPTIONS') { r.writeHead(204, cors); return r.end(); }
       const p = u.pathname, key = (u.searchParams.get('key') || '').replace(/^eq\./, '');
@@ -27,9 +27,37 @@ export async function fakeSupabase() {
       if (p.startsWith('/rest/v1/rpc/')) return send(r, 200, {});
       if (p === '/rest/v1/seed_heartbeat') return send(r, 200, []);
       if (p === '/auth/v1/health') return send(r, 200, { ok: true });
+      /* ── Storage (باکت seed-media) ── */
+      if (p.startsWith('/storage/v1/object/')) {
+        const rest = p.slice('/storage/v1/object/'.length);
+        if (rest === 'remove/seed-media' && q.method === 'POST') {
+          let arr = []; try { arr = JSON.parse(body) || []; } catch (e) { return send(r, 400, { message: 'bad json' }); }
+          (Array.isArray(arr) ? arr : []).forEach(k => S.files.delete(String(k)));
+          return send(r, 200, {});
+        }
+        if (rest === 'list/seed-media' && q.method === 'POST') {
+          let bq = {}; try { bq = JSON.parse(body) || {}; } catch (e) { return send(r, 400, { message: 'bad json' }); }
+          const prefix = String(bq.prefix || '');
+          const out = [];
+          for (const k of S.files.keys()) if (k.startsWith(prefix)) out.push({ name: k.slice(prefix.length), id: k, updated_at: new Date().toISOString(), metadata: { size: S.files.get(k).buf.length } });
+          return send(r, 200, out);
+        }
+        if (rest.startsWith('seed-media/')) {
+          const key = rest.slice('seed-media/'.length);
+          if (q.method === 'POST') { S.files.set(key, { buf: raw, type: q.headers['content-type'] || 'application/octet-stream' }); S.log.push('UPLOAD ' + key);
+            return send(r, 200, { Id: key, Key: 'seed-media/' + key }); }
+          if (q.method === 'GET') {
+            const f = S.files.get(key);
+            if (!f) return send(r, 400, { message: 'Object not found' });
+            r.writeHead(200, { ...cors, 'content-type': f.type || 'application/octet-stream' });
+            return r.end(f.buf);
+          }
+        }
+        return send(r, 404, { message: 'not found ' + p });
+      }
       send(r, 404, { message: 'not found ' + p }); }); });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
-  S.url = 'http://127.0.0.1:' + srv.address().port; S.close = () => srv.close(); S.row = k => S.rows.get(k);
+  S.url = 'http://127.0.0.1:' + srv.address().port; S.close = () => srv.close(); S.row = k => S.rows.get(k); S.file = k => { const f = S.files.get(k); return f ? f.buf : null; };
   /* پیوند راه‌اندازی یک دستگاه با همین سرور */
   S.link = (key, auto = true) => 'index.html?srv=' + encodeURIComponent(S.url) + '&tok=anon-test&skey=' + encodeURIComponent(key) + (auto ? '&auto=1' : '');
   return S;

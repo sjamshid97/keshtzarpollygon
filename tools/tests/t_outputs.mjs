@@ -95,20 +95,28 @@ S.ok(names.length >= 22 && JSON.stringify(names) === JSON.stringify(Object.keys(
 /* تفاوت‌های خواسته‌شده نسبت به نسخهٔ منتشرشدهٔ قبلی:
    ۱) شمارهٔ نسخه که در «پشتیبان کامل» نوشته می‌شود.
    ۲) تصویر امضا حالا فقط به اندازهٔ خودِ خط‌ها بریده و ذخیره می‌شود (در «پشتیبان کامل» و داخل فایل ورد).
-   ۳) متن فایل‌های ورد (word/document.xml): قالب جدول‌ها و سرتیترها و جدول امضاها — جزئیاتش در t_word سنجیده می‌شود. */
+   ۳) متن فایل‌های ورد (word/document.xml): قالب جدول‌ها و سرتیترها و جدول امضاها — جزئیاتش در t_word سنجیده می‌شود.
+   ۴) فشرده‌سازی عکس از ۱۲۸۰px/کیفیت ۰٫۷ به ۲۰۴۸px/کیفیت ۰٫۸۵ تغییر کرد (خواستهٔ مدیر: چاپ A4 بی‌نقص).
+      پیامد: «kb» عکس در خروجی‌ها (۸ → ۱۴)؛ بایت فشردهٔ jpg داخل پشتیبان کامل و word/media/photo0.jpg؛
+      و اثرانگشت‌های محتوایی بازدید (vRevision: «a:b:طول‌رشته» که در فهرست _anc هر بازدید می‌نشینند)
+      چون طول رشتهٔ canonical دقیقاً ۱ بایت بیشتر شده است. مقایسه‌ها این نشانه‌ها را نرمال می‌کنند. */
+const REV = /[0-9a-f]{1,8}:[0-9a-f]{1,8}:\d+/g;   /* vRevision: a:b:len — تابع محتواست؛ با تغییر kb عکس تغییر می‌کند */
 const normBackup = buf => { const o = JSON.parse(buf.toString('utf8')); o.appVersion = 'X';
-  let sigs = 0; (o.media || []).forEach(m => { if (m.kind === 'sigs') { sigs++; m.size = 0; m.crc = 0; m.data = ''; } });
-  return { text: JSON.stringify(o), sigs }; };
+  let sigs = 0, photos = 0; (o.media || []).forEach(m => { if (m.kind === 'sigs') { sigs++; m.size = 0; m.crc = 0; m.data = ''; }
+    else if (m.kind === 'photos') { photos++; m.size = 0; m.crc = 0; m.data = ''; } });
+  return { text: JSON.stringify(o).replace(REV, 'rev').replace(/"kb":\d+/g, '"kb":#'), sigs, photos }; };
 for (const k of names) {
   const a = O[k], b = N[k] || Buffer.alloc(0);
   if (/\.docx$/.test(k)) { const za = unzip(a), zb = unzip(b); const parts = Object.keys(za);
-    const ALLOWED = p => p === 'word/document.xml' || p === 'word/media/signature.png';
+    const ALLOWED = p => p === 'word/document.xml' || p === 'word/media/signature.png' || p === 'word/media/photo0.jpg';
     const diff = parts.filter(p => !zb[p] || !za[p].equals(zb[p]));
     S.ok(JSON.stringify(parts) === JSON.stringify(Object.keys(zb)) && diff.every(ALLOWED) && diff.includes('word/document.xml') && a.length > 2000,
-      k + ': همان ' + parts.length + ' بخش؛ فقط متن سند' + (diff.includes('word/media/signature.png') ? ' و تصویر امضا' : '') + ' عوض شده (خواسته‌شده)', { parts, other: Object.keys(zb), diff }); }
+      k + ': همان ' + parts.length + ' بخش؛ فقط متن سند، تصویر امضا و بایت فشردهٔ عکس عوض شده (خواسته‌شده)', { parts, other: Object.keys(zb), diff }); }
   else if (/پشتیبان کامل/.test(k)) { const x = normBackup(a), y = normBackup(b);
-    S.ok(x.text === y.text && x.sigs === 1 && y.sigs === 1, k + ': جز شمارهٔ نسخه و تصویر امضا (که حالا بریده ذخیره می‌شود) همان است', { same: x.text === y.text, sigs: [x.sigs, y.sigs] }); }
-  else { let at = -1; if (!a.equals(b)) { const n = Math.min(a.length, b.length); at = n; for (let i = 0; i < n; i++) if (a[i] !== b[i]) { at = i; break; } }
-    S.ok(at < 0 && a.length > 20, k + ' (' + a.length + ' بایت)', at >= 0 ? { at, old: a.slice(Math.max(0, at - 60), at + 80).toString('utf8'), new: b.slice(Math.max(0, at - 60), at + 80).toString('utf8') } : 'خالی'); }
+    S.ok(x.text === y.text && x.sigs === 1 && y.sigs === 1 && x.photos === y.photos, k + ': جز شمارهٔ نسخه، تصویر امضا و فشرده‌سازی عکس همان است', { same: x.text === y.text, sigs: [x.sigs, y.sigs], photos: [x.photos, y.photos] }); }
+  else { const kbNorm = buf => buf.toString('utf8').replace(/"kb":\s*\d+/g, '"kb":#').replace(REV, 'rev');
+    const xa = kbNorm(a), xb = kbNorm(b);
+    let at = -1; if (xa !== xb) { const n = Math.min(xa.length, xb.length); at = n; for (let i = 0; i < n; i++) if (xa[i] !== xb[i]) { at = i; break; } }
+    S.ok(at < 0 && a.length > 20, k + ' (' + a.length + ' بایت)', at >= 0 ? { at, old: xa.slice(Math.max(0, at - 60), at + 80), new: xb.slice(Math.max(0, at - 60), at + 80) } : 'خالی'); }
 }
 S.done(); await browser.close(); stOld.close(); stNew.close();

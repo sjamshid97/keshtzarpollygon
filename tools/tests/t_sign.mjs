@@ -81,7 +81,7 @@ const k1 = await sigXKey(A, v1); const xImg = await sigImg(A, k1);
 S.ok(k1 && k1.startsWith(v1 + '|x|') && k1.length > (v1 + '|x|').length && v.sigExpert.id && k1.endsWith('|' + v.sigExpert.id), 'تصویر امضای کارشناس با کلیدِ خودش ذخیره می‌شود (شناسهٔ بازدید + شناسهٔ همان امضا)', [k1, v.sigExpert]);
 S.ok(xImg && xImg.hash !== fImg.hash && (await sigImg(A, v1)).hash === fImg.hash, 'تصویر امضای کارشناس جدا ذخیره شد و روی امضای کشاورز ننشست', [xImg, fImg]);
 S.ok(await A.evaluate(() => !document.querySelector('canvas[data-sigcv], canvas[data-sigcvx]')) && (await shown(A, k1)).hash === xImg.hash && (await shown(A, v1)).hash === fImg.hash, 'هر دو امضا در برگه دیده می‌شوند، هر کدام در بخش خودش');
-S.ok(await A.evaluate(() => /میان دستگاه‌ها منتقل نمی‌شوند/.test(document.querySelector('.vs-editor').textContent)), 'برگه یادآوری می‌کند که تصویر امضا میان دستگاه‌ها منتقل نمی‌شود');
+S.ok(await A.evaluate(() => /میان دستگاه‌ها همگام می‌شوند/.test(document.querySelector('.vs-editor').textContent)), 'برگه یادآوری می‌کند که تصویر امضا میان دستگاه‌ها همگام می‌شود');
 
 S.sec('پاک‌کردن و امضای دوباره');
 await act(A, 'visit:signXClear'); d = await waitDialog(A);
@@ -157,7 +157,7 @@ S.sec('حذف بازدید');
 await A.evaluate(([b, v]) => { visitOpen(b, v); }, [b, v2]); await sleep(350); await act(A, 'visit:del'); await press(A, 'ok'); await sleep(500);
 S.eq(await sigKeys(A), [v1, k2, kg1].sort(), 'با حذف بازدید، تصویر امضاهای همان بازدید پاک می‌شود و بقیه می‌مانند');
 
-S.sec('همگام‌سازی: نام و تاریخ امضا می‌رود، تصویرش نه');
+S.sec('همگام‌سازی: نام و تاریخ و تصویر امضا هر سه می‌روند');
 const X = await device(browser, st, sb, 'k-sign', { ua: UA_AND, viewport: PHONE });
 await act(X, 'data:demo'); await closeDialogs(X);
 const [xa] = await X.evaluate(() => state.projects[0].plots.map(p => p.id));
@@ -168,7 +168,7 @@ await drawPad(X, xv, 'x'); await act(X, 'visit:signX'); await press(X, 'ok', 'ک
 await X.evaluate(() => visitClose()); await X.push();
 const Y = await device(browser, st, sb, 'k-sign', { ua: UA_PC }); await Y.pull();
 let yv = await visit(Y, xa, xv);
-S.ok(yv && yv.sigExpert && yv.sigExpert.name === 'کارشناس گوشی' && yv.sig && (await sigKeys(Y)).length === 0 && await sigXKey(Y, xv) === await sigXKey(X, xv), 'دستگاه دیگر نام و تاریخ امضای کارشناس را گرفت (تصویر فقط روی دستگاه امضاکننده است)', yv && yv.sigExpert);
+S.ok(yv && yv.sigExpert && yv.sigExpert.name === 'کارشناس گوشی' && yv.sig && (await sigKeys(Y)).length === 2 && (await sigImg(Y, await sigXKey(Y, xv))) && (await sigImg(Y, xv)) && await sigXKey(Y, xv) === await sigXKey(X, xv), 'دستگاه دیگر نام و تاریخ و تصویر هر دو امضا را گرفت', yv && yv.sigExpert);
 await Y.evaluate(([a, v]) => { visitOpen(a, v); }, [xa, xv]); await sleep(400);
 await type(Y, '.vs-editor [data-input="visit:field"][data-k="f:summary"]', 'ویرایش روی کامپیوتر'); await Y.evaluate(() => visitClose()); await Y.push(); await X.pull();
 const xv2 = await visit(X, xa, xv);
@@ -186,9 +186,11 @@ const kOld = await sigXKey(X, xv); await X.push(); await Y.pull();
 await Y.evaluate(([a, v]) => { visitOpen(a, v); }, [xa, xv]); await sleep(400); await act(Y, 'visit:signXClear'); await press(Y, 'ok'); await sleep(300);
 await drawPad(Y, xv, 'x', [[30, 30], [300, 200]]); await act(Y, 'visit:signX'); await press(Y, 'ok', 'امضای دوم'); await sleep(400); await Y.evaluate(() => visitClose()); await Y.push(); await X.pull();
 const kNew = await sigXKey(X, xv);
-S.ok(kNew && kNew !== kOld && kNew === await sigXKey(Y, xv) && (await visit(X, xa, xv)).sigExpert.name === 'امضای دوم' && await sigImg(X, kNew) === null && await sigImg(Y, kNew), 'نام و تاریخ امضای دوم به دستگاه اول رسید؛ تصویرش فقط روی دستگاه دوم است', { kOld, kNew });
+S.ok(kNew && kNew !== kOld && kNew === await sigXKey(Y, xv) && (await visit(X, xa, xv)).sigExpert.name === 'امضای دوم' && await sigImg(X, kNew) && await sigImg(Y, kNew), 'نام و تاریخ و تصویر امضای دوم به دستگاه اول هم رسید', { kOld, kNew });
+const oldImgGone = await sigImg(X, kOld);
+S.ok(!oldImgGone, 'تصویر امضای قدیمی (kOld) از دستگاه اول پاک شد', oldImgGone && oldImgGone.size);
 await X.evaluate(([a, v]) => { visitOpen(a, v); }, [xa, xv]); await sleep(500);
-S.ok(/در این دستگاه نیست/.test(await X.evaluate(k => { const i = document.querySelector('img[data-sig="' + k + '"]'); return i ? (i.getAttribute('src') ? 'تصویر دارد' : i.alt) : 'نیست'; }, kNew)), 'دستگاه اول تصویرِ امضای قبلیِ خودش را به‌جای امضای تازه نشان نمی‌دهد؛ می‌گوید تصویر روی این دستگاه نیست');
+S.ok(await X.evaluate(k => { const i = document.querySelector('img[data-sig="' + k + '"]'); return !!(i && i.src && i.naturalWidth > 0); }, kNew), 'دستگاه اول تصویرِ امضای تازه را نشان می‌دهد، نه امضای قدیمیِ خودش');
 await X.evaluate(() => visitClose());
 
 const errs = [A, B, C, D, X, Y].flatMap(p => p.__errors);
