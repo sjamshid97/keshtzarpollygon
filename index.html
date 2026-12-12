@@ -576,6 +576,10 @@
   #syncWarn > span{flex:1 1 220px}
   #syncWarn > button{flex:none}
   body.map-mode #syncWarn{display:none !important}
+  #authBanner{display:flex; align-items:center; gap:8px; flex-wrap:wrap; line-height:1.8; background:#eef4ff; border:1px solid #d3e0fb; color:#2b4a8b}
+  #authBanner > span{flex:1 1 220px}
+  #authBanner > button{flex:none}
+  body.map-mode #authBanner{display:none !important}
 
   /* ── چیدمان ── */
   .u-flex1{flex:1 !important}
@@ -834,6 +838,21 @@
   .mpg-l{font-size:11px; color:var(--muted); white-space:nowrap}
 
   .vs-savehint{font-size:11.5px; color:var(--muted); margin-top:14px}
+  /* ── ۲٫۸٫۰: حساب کاربری و فیلتر پروژه‌ها ── */
+  .acct-card input{width:100%; margin:5px 0; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; font-family:inherit; box-sizing:border-box}
+  .acct-card input:focus{outline:2px solid var(--green); border-color:var(--green)}
+  .acct-card .acct-btn{width:100%; margin-top:10px; padding:12px; border-radius:12px}
+  .auth-lbl{display:block; text-align:start; font-size:11.5px; color:var(--muted); margin:8px 2px 2px}
+  .auth-err{color:var(--red); font-size:12.5px; margin-top:10px; text-align:start; line-height:1.9}
+  .auth-note{font-size:12.5px; color:var(--ink-2); text-align:start; line-height:1.9; margin:2px 0 8px}
+  .seg{display:flex; gap:4px; background:var(--surface-2,#eef3ee); border-radius:10px; padding:4px; margin:0 0 8px}
+  .seg[hidden]{display:none}
+  .seg-btn{flex:1; border:0; background:transparent; padding:9px 6px; border-radius:8px; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--ink-2); font-family:inherit}
+  .seg-btn.active{background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14); color:var(--green)}
+  .owner-chip{display:inline-flex; align-items:center; gap:4px; background:#eef4ff; border:1px solid #d3e0fb; color:#2b4a8b; border-radius:999px; font-size:10.5px; padding:1px 9px; font-weight:600}
+  .owner-chip.unowned{background:#fdf6ec; border-color:#f0ddb8; color:#8a6d1a}
+  .owner-line{margin-top:3px}
+
   /* ── ۲٫۷٫۰: پایین پنل بازدید ── */
   .vs-actions{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; padding-top:14px; border-top:1px solid var(--line)}
   .vs-save{font-size:15px; padding:12px 22px; border-radius:12px; min-height:52px}
@@ -865,13 +884,17 @@
 <body>
 <header class="top">
   <h1>دفترچهٔ مختصات زمین‌های تولید بذر گواهی‌شده</h1>
-  <p>ثبت، ذخیره و خروجی گرفتن مختصات هر پروژه / قطعه — خروجی استاندارد <b>GeoJSON (WGS84 / RFC 7946)</b> — بدون نیاز به اینترنت و بدون حساب کاربری</p>
+  <p>ثبت، ذخیره و خروجی گرفتن مختصات هر پروژه / قطعه — خروجی استاندارد <b>GeoJSON (WGS84 / RFC 7946)</b> — بدون نیاز به اینترنت؛ حساب تیمی اختیاری برای کار گروهی</p>
   <div id="storageWarn" class="warn-box u-hidden">
     ⚠ در این حالت پیش‌نمایش، ذخیره‌سازی مرورگر غیرفعال است. فایل را دانلود کنید و در مرورگر خودتان باز کنید تا اطلاعات ذخیره شود. تا آن موقع، از دکمهٔ «پشتیبان JSON» استفاده کنید.
   </div>
   <div id="syncWarn" class="warn-box u-hidden" role="status">
     <span id="syncWarnTxt"></span>
     <button class="small" id="syncWarnBtn" data-act="gs:resolve">انتخاب نسخه</button>
+  </div>
+  <div id="authBanner" class="warn-box u-hidden" role="status">
+    <span>🔐 برای استفادهٔ تیمی وارد حساب خود شوید تا پروژه‌ها به نام شما ثبت شوند و همگام‌سازی ایمن شود.</span>
+    <button class="small primary" data-act="auth:open">ورود به حساب</button>
   </div>
   <div class="tabs">
     <button class="tab active" id="tabDoc" data-act="view:doc">📓 دفترچه</button>
@@ -895,6 +918,10 @@
       <div class="card">
         <h2>پروژه‌ها <span class="badge" id="projCount">0</span></h2>
         <input type="text" id="projSearch" class="proj-search" placeholder="جستجوی پروژه… (نام، محصول، کشاورز، سال)" data-input="proj:search" autocomplete="off" aria-label="جستجوی پروژه">
+        <div class="seg" id="projFilterSeg" hidden role="tablist" aria-label="فیلتر پروژه‌ها">
+          <button class="seg-btn active" data-act="proj:filter" data-filter="all" role="tab">کل پروژه‌ها</button>
+          <button class="seg-btn" data-act="proj:filter" data-filter="mine" role="tab">پروژه‌های من</button>
+        </div>
         <div id="projList" class="proj-scroll"><div class="empty">هنوز پروژه‌ای نساخته‌اید</div></div>
         <div id="projNoHit" class="empty u-hidden">نتیجه‌ای برای این جستجو یافت نشد.</div>
         <div class="u-mt8" id="projTotal"></div>
@@ -915,6 +942,25 @@
       </div>
 
       <details class="card fold" id="toolsCard"><summary class="fold-sum"><h2>⚙️ ابزارها و پشتیبان</h2></summary>
+      <details class="acc-inner" id="accountCard" open><summary><span>👤 حساب کاربری (کار تیمی)</span><span class="badge" id="acctBadge">وارد نشده</span></summary>
+      <div class="acc-inner-b acct-card">
+        <div id="acctOut">
+          <p class="auth-note">برای ثبت پروژه‌ها به نام خودتان و همگام‌سازی ایمن وارد شوید. حساب‌ها را مدیر تیم در پنل Supabase می‌سازد؛ ثبت‌نام آزاد وجود ندارد. اگر هنوز حساب ندارید، با مدیر تیم هماهنگ کنید.</p>
+          <label class="auth-lbl" for="acctEmail">ایمیل</label>
+          <input id="acctEmail" type="email" autocomplete="username" inputmode="email" dir="ltr" placeholder="name@example.com">
+          <label class="auth-lbl" for="acctPass">رمز عبور</label>
+          <input id="acctPass" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••••">
+          <button class="acct-btn primary" data-act="auth:signin" id="acctSigninBtn">ورود به حساب</button>
+          <div class="auth-err" id="acctErr" hidden></div>
+          <div class="hint u-mt6 u-fs11" id="acctNoCfg" hidden>ابتدا در بخش «سرور ابری» پایین‌تر، آدرس و کلید پروژهٔ Supabase را تنظیم کنید؛ بعد اینجا وارد شوید.</div>
+        </div>
+        <div id="acctIn" hidden>
+          <p class="auth-note">وارد شده به‌عنوان<br><b id="acctWho">—</b><br><span class="c-muted u-fs11" id="acctMail" dir="ltr"></span></p>
+          <button class="small danger u-w100" data-act="auth:signout">خروج از حساب (فقط این دستگاه)</button>
+          <div class="hint u-mt6 u-fs11">خروج هیچ داده‌ای را پاک نمی‌کند؛ فقط این دستگاه دیگر با حساب شما همگام نمی‌شود. برای عوض‌کردن حساب، خروج کنید و دوباره وارد شوید.</div>
+        </div>
+      </div>
+      </details>
       <details class="acc-inner" id="syncCard"><summary><span>☁️ همگام‌سازی (فایل دستی و سرور ابری)</span><span class="badge chip-blue">دستی و امن</span></summary>
       <div class="acc-inner-b">
         <div class="hint u-lh195">
@@ -1246,7 +1292,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.7.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.8.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1271,7 +1317,7 @@ function load(){
 
 /* ---------- مهر زمانی: کدام قطعه/پروژه تغییر کرده است ---------- */
 const SIG = {};   // id → امضای محتوا
-function sigProject(p){ return JSON.stringify([p.name,p.crop,p.year,p.owner,p.province,p.region,p.farmerName,p.farmerPhone,p.farmerCity,p.farmerNationalId,p.farmerAddress,p.notes,p.contractType||'',p.ofisStatus||'']); }
+function sigProject(p){ return JSON.stringify([p.name,p.crop,p.year,p.owner,p.province,p.region,p.farmerName,p.farmerPhone,p.farmerCity,p.farmerNationalId,p.farmerAddress,p.notes,p.contractType||'',p.ofisStatus||'']); /* ۲٫۸٫۰: ownerId عمداً اینجا نیست تا دو نسخهٔ برنامه روی دستگاه‌های مختلف «اختلاف» کاذب نشمرند */ }
 /* اثر انگشت بازدیدها — بدون مهر زمانی، تا فقط تغییر «محتوا» دیده شود */
 function visitsSig(pl){
   const vs = (pl && pl.visits) || [];
@@ -1859,9 +1905,13 @@ function render(){
   } else {
     list.innerHTML = state.projects.map(p=>{
       const total = p.plots.reduce((s,pl)=>s + netAreaM2(pl)/10000, 0);
-      return `<div class="proj-item ${p.id===state.activeId?'active':''}" data-act="proj:select" data-id="${p.id}">
+      const mine = projMine(p);
+      const ownerChip = p.ownerName ? '<span class="owner-chip">👤 ' + esc(p.ownerName) + '</span>'
+                      : (authOn() ? '<span class="owner-chip unowned">بدون مالک</span>' : '');
+      return `<div class="proj-item ${p.id===state.activeId?'active':''}" data-act="proj:select" data-id="${p.id}" data-mine="${mine?'1':'0'}">
         <div class="t">${esc(p.name)}</div>
         <div class="s">${esc(p.year||'')} ${p.crop?'· '+esc(p.crop):''} · ${p.plots.length.toLocaleString('fa-IR')} قطعه · <b class="c-accent">${faFixed(total, 2)} هکتار</b></div>
+        ${ownerChip?`<div class="s owner-line">${ownerChip}</div>`:''}
       </div>`;
     }).join('');
   }
@@ -1902,6 +1952,7 @@ function projCardHtml(p, totalHa, completePlots){
   return `<div class="card">
       <h2>مشخصات پروژه
         <span class="badge" id="projBadge">مجموع: ${faFixed(totalHa, 2)} هکتار · ${completePlots.toLocaleString('fa-IR')} قطعه</span>
+        ${p.ownerName ? `<span class="owner-chip">👤 ${esc(p.ownerName)}</span>` : (authOn() ? '<span class="owner-chip unowned">بدون مالک</span>' : '')}
       </h2>
       <div class="split">
         <div>
@@ -1957,6 +2008,7 @@ function projCardHtml(p, totalHa, completePlots){
         </div>
         <div class="proj-actions">
           <button class="small primary u-w100 u-mb6" data-act="exp:projPrint">🖨 چاپ / PDF</button>
+          ${(authOn() && !p.ownerId) ? '<button class="small u-w100 u-mb6" data-act="proj:claim">👤 ثبت این پروژه به نام من</button>' : ''}
           <button class="small u-w100 u-mb6" data-act="fullBackup:exportProject">پشتیبان کامل این پروژه (با عکس و امضا)</button>
           <div class="more-wrap">
             <button class="small u-w100" data-act="more:toggle" aria-expanded="false">⋮ بیشتر</button>
@@ -3108,14 +3160,25 @@ function applyProjFilter(){
   const box = document.getElementById('projList'); if(!box) return;
   const inp = document.getElementById('projSearch');
   const q = normFa((inp && inp.value) || '').trim();
+  const mine = PROJ_FILTER === 'mine' && authOn();
   let hits = 0;
   box.querySelectorAll('.proj-item').forEach(el => {
-    const ok = !q || normFa(el.textContent).includes(q);
+    const okSearch = !q || normFa(el.textContent).includes(q);
+    const okMine = !mine || el.dataset.mine === '1';
+    const ok = okSearch && okMine;
     el.style.display = ok ? '' : 'none';
     if(ok) hits++;
   });
   const noHit = document.getElementById('projNoHit');
-  if(noHit) noHit.classList.toggle('u-hidden', !q || hits !== 0);
+  if(noHit){
+    if(hits === 0 && mine && !q){
+      noHit.textContent = 'در «پروژه‌های من» چیزی نیست — پروژه‌های بدون مالک اینجا هم دیده می‌شوند؛ پروژه‌ها را با «ثبت پروژه به نام من» مالکیتشان کنید.';
+      noHit.classList.remove('u-hidden');
+    } else {
+      noHit.textContent = 'نتیجه‌ای برای این جستجو یافت نشد.';
+      noHit.classList.toggle('u-hidden', !q || hits !== 0);
+    }
+  }
 }
 const VS_FOLD_KEY = 'seed_vsfold_v1';
 function foldMap(){ try{ return JSON.parse(localStorage.getItem(VS_FOLD_KEY) || '{}') || {}; }catch(e){ return {}; } }
@@ -4635,10 +4698,10 @@ function syncApply(data, source, opt){
     // پروژهٔ موجود
     const st_l = ip.updatedAt || 0, st_m = lp.updatedAt || 0;
     let projTouched = false;
-    if(ip.name || ip.crop || ip.year || ip.owner || ip.province || ip.notes){
+    if(ip.name || ip.crop || ip.year || ip.owner || ip.province || ip.notes || ip.ownerId || ip.ownerName){
       if(st_l > st_m){
         // فقط فیلدهای حاضر در دستگاه مقابل کپی شوند؛ نسخه‌های قدیمی فیلد تازه ندارند.
-        ['name','crop','year','owner','province','region','farmerName','farmerPhone','farmerCity','farmerNationalId','farmerAddress','notes','contractType','ofisStatus'].forEach(k=>{
+        ['name','crop','year','owner','province','region','farmerName','farmerPhone','farmerCity','farmerNationalId','farmerAddress','notes','contractType','ofisStatus','ownerId','ownerName'].forEach(k=>{
           if(Object.prototype.hasOwnProperty.call(ip,k)) lp[k]=ip[k];
         });
         lp.updatedAt = st_l;
@@ -4733,6 +4796,136 @@ const PROVIDERS = {
   supabase: { name:'Supabase', urlPh:'https://xxxxxxxx.supabase.co', tokPh:'anon public key (کلید عمومی پروژه)' }
 };
 
+/* ── ۲٫۸٫۰: حساب کاربری (ایمیل و رمز عبور با Supabase Auth) ──
+   حساب‌ها را مدیر تیم در پنل Supabase می‌سازد؛ داخل برنامه ثبت‌نام وجود ندارد.
+   خروج = پاک‌کردن نشست همین دستگاه؛ داده‌ها دست‌نخورده می‌مانند. */
+const AUTH_LOCAL = 'seed_cloud_auth_v1';
+const AUTH = { token:'', refresh:'', exp:0, uid:'', email:'', name:'' };
+try{
+  const o = JSON.parse(localStorage.getItem(AUTH_LOCAL) || '{}');
+  AUTH.token = o.token || ''; AUTH.refresh = o.refresh || ''; AUTH.exp = o.exp || 0;
+  AUTH.uid = o.uid || ''; AUTH.email = o.email || ''; AUTH.name = o.name || '';
+}catch(e){}
+function authSave(){
+  try{ localStorage.setItem(AUTH_LOCAL, JSON.stringify({ token:AUTH.token, refresh:AUTH.refresh, exp:AUTH.exp, uid:AUTH.uid, email:AUTH.email, name:AUTH.name })); }catch(e){}
+}
+function authClear(){
+  AUTH.token = ''; AUTH.refresh = ''; AUTH.exp = 0; AUTH.uid = ''; AUTH.email = ''; AUTH.name = '';
+  try{ localStorage.removeItem(AUTH_LOCAL); }catch(e){}
+}
+function authOn(){ return !!(AUTH.token && AUTH.uid); }
+function authWho(){ return AUTH.name || (AUTH.email ? String(AUTH.email).split('@')[0] : ''); }
+function authNameFromUser(u){
+  const m = (u && u.user_metadata) || {};
+  return m.full_name || m.name || m.display_name || (u && u.email ? String(u.email).split('@')[0] : '');
+}
+async function authEnsureFresh(){
+  if(!AUTH.refresh) return false;
+  if(AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;
+  const base = sbBase(); if(!base || !GS.token) return false;
+  try{
+    const r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
+      headers:{ apikey: GS.token, 'Content-Type':'application/json' },
+      body: JSON.stringify({ refresh_token: AUTH.refresh }) });
+    if(!r.ok) return false;
+    const j = await r.json();
+    AUTH.token = j.access_token || AUTH.token;
+    AUTH.refresh = j.refresh_token || AUTH.refresh;
+    AUTH.exp = Date.now() + ((j.expires_in || 3600) * 1000);
+    const u = j.user || null;
+    if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
+    authSave();
+    return true;
+  }catch(e){ return false; }
+}
+async function authSignIn(email, pass){
+  const base = sbBase();
+  if(!base) throw new Error('ابتدا آدرس سرور را در بخش «همگام‌سازی ← سرور ابری» تنظیم کنید.');
+  if(!GS.token) throw new Error('ابتدا کلید anon پروژه را در بخش «همگام‌سازی» بگذارید.');
+  const r = await fetch(base + '/auth/v1/token?grant_type=password', { method:'POST',
+    headers:{ apikey: GS.token, 'Content-Type':'application/json' },
+    body: JSON.stringify({ email: String(email||'').trim(), password: String(pass||'') }) });
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok){
+    const raw = String((j && (j.error_description || j.msg || j.message || j.error)) || ('HTTP ' + r.status));
+    if(/invalid login credentials/i.test(raw)) throw new Error('ایمیل یا رمز عبور درست نیست.');
+    if(/email not confirmed/i.test(raw)) throw new Error('این حساب هنوز تأیید نشده — از مدیر تیم بخواهید در پنل Supabase گزینهٔ Auto Confirm را بزند.');
+    if(/user not found/i.test(raw)) throw new Error('حسابی با این ایمیل وجود ندارد — با مدیر تیم هماهنگ کنید.');
+    throw new Error('ورود ناموفق شد: ' + raw);
+  }
+  AUTH.token = j.access_token || ''; AUTH.refresh = j.refresh_token || '';
+  AUTH.exp = Date.now() + ((j.expires_in || 3600) * 1000);
+  const u = j.user || {};
+  AUTH.uid = u.id || ''; AUTH.email = u.email || String(email||'').trim(); AUTH.name = authNameFromUser(u) || AUTH.email.split('@')[0];
+  authSave();
+}
+async function authSignOut(){
+  try{ if(AUTH.token){ await fetch(sbBase() + '/auth/v1/logout', { method:'POST', headers:{ apikey: GS.token, Authorization:'Bearer ' + AUTH.token } }); } }catch(e){}
+  authClear();
+}
+/* ترجیح فیلتر پروژه‌ها (کل پروژه‌ها / پروژه‌های من) */
+const PF_KEY = 'seed_proj_filter_v1';
+let PROJ_FILTER = 'all';
+try{ PROJ_FILTER = (localStorage.getItem(PF_KEY) === 'mine') ? 'mine' : 'all'; }catch(e){}
+function projMine(p){
+  if(!authOn()) return false;
+  if(!p || !p.ownerId) return true;          /* پروژه‌های قدیمی بدون مالک، برای همه دیده می‌شوند */
+  return p.ownerId === AUTH.uid;
+}
+function authRender(){
+  const on = authOn();
+  const out = document.getElementById('acctOut'), inn = document.getElementById('acctIn');
+  if(out) out.hidden = on;
+  if(inn) inn.hidden = !on;
+  const badge = document.getElementById('acctBadge');
+  if(badge){ badge.textContent = on ? ('وارد شده: ' + authWho()) : 'وارد نشده'; badge.classList.toggle('chip-green', on); }
+  if(on){
+    const w = document.getElementById('acctWho'); if(w) w.textContent = authWho();
+    const m = document.getElementById('acctMail'); if(m) m.textContent = AUTH.email || '';
+  }
+  const noCfg = document.getElementById('acctNoCfg'); if(noCfg) noCfg.hidden = on || gsReady();
+  const banner = document.getElementById('authBanner');
+  if(banner) banner.classList.toggle('u-hidden', on || !gsReady());
+  const seg = document.getElementById('projFilterSeg'); if(seg) seg.hidden = !on;
+  if(seg){
+    seg.querySelectorAll('.seg-btn').forEach(b=>{
+      b.classList.toggle('active', b.dataset.filter === PROJ_FILTER);
+    });
+  }
+}
+async function authSignInClick(){
+  const em = document.getElementById('acctEmail'), pw = document.getElementById('acctPass');
+  const err = document.getElementById('acctErr'), btn = document.getElementById('acctSigninBtn');
+  const email = em ? em.value.trim() : '', pass = pw ? pw.value : '';
+  const showErr = m => { if(err){ err.textContent = m; err.hidden = false; } };
+  if(err) err.hidden = true;
+  if(!email || !pass){ showErr('ایمیل و رمز عبور را بنویسید.'); return; }
+  if(btn){ btn.disabled = true; btn.textContent = 'در حال ورود…'; }
+  try{
+    await authSignIn(email, pass);
+    if(pw) pw.value = '';
+    authRender(); applyProjFilter(); render();
+    try{ vToast('خوش آمدید، ' + authWho() + ' ✓', 2600); }catch(e){}
+    /* بعد از ورود، یک دریافت تازه از سرور (با توکن تازه) */
+    try{ if(GS.auto && gsReady()) gsPull(false); }catch(e){}
+  }catch(e){
+    showErr((e && e.message) || String(e));
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = 'ورود به حساب'; }
+  }
+}
+function projClaim(){
+  const p = activeProject(); if(!p || !authOn()) return;
+  p.ownerId = AUTH.uid; p.ownerName = authWho(); p.updatedAt = Date.now();
+  save(); render();
+  try{ vToast('این پروژه به نام «' + authWho() + '» ثبت شد ✓', 2600); }catch(e){}
+}
+function projSetFilter(f){
+  PROJ_FILTER = (f === 'mine') ? 'mine' : 'all';
+  try{ localStorage.setItem(PF_KEY, PROJ_FILTER); }catch(e){}
+  authRender(); applyProjFilter();
+}
+
 /* --- راه‌اندازی با یک لینک: ?srv=<url>&tok=<anon>&skey=<code>&auto=1 --- */
 function gsApplyLinkSetup(){
   try{
@@ -4781,6 +4974,7 @@ function gsRender(msg){
       miss.join('</b> · <b>') + '</b>' +
       '<br>می‌توانید جای تایپ، «لینک راه‌اندازی» را باز کنید تا خودش پر شود.' +
       (GS.url ? '' : '<br><span class="u-fs10 c-muted">راهنما: فایل راهنمای-سرور-رایگان.md در پوشهٔ پروژه روی کامپیوتر</span>');
+    try{ authRender(); }catch(e){}
     return;
   }
   try{ gsRenderBeat(); }catch(e){}
@@ -4790,6 +4984,7 @@ function gsRender(msg){
     ' · آخرین دریافت: <b>' + (GS.lastPull ? faDate(GS.lastPull) : '—') + '</b>' +
     ' · خودکار: ' + (GS.auto ? 'روشن' : 'خاموش') +
     (msg ? '<br><span class="c-accent">' + msg + '</span>' : '');
+  try{ authRender(); }catch(e){}
 }
 
 /* ---------- Supabase (REST/PostgREST) ---------- */
@@ -4840,7 +5035,9 @@ function gsHumanErr(e){
 }
 function sbBase(){ return gsNormUrl(GS.url); }
 function sbHeaders(extra){
-  const h = { apikey: GS.token, Authorization: 'Bearer ' + GS.token, 'Content-Type': 'application/json' };
+  /* ۲٫۸٫۰: اگر وارد حساب هستیم، توکن کاربر می‌رود؛ وگرنه کلید عمومی پروژه (برای گذار مرحله‌ای) */
+  const useUser = authOn();
+  const h = { apikey: GS.token, Authorization: 'Bearer ' + (useUser ? AUTH.token : GS.token), 'Content-Type': 'application/json' };
   return extra ? Object.assign(h, extra) : h;
 }
 async function sbErr(r){
@@ -5206,6 +5403,7 @@ async function gsPull(manual){
   if(!gsReady()){ if(manual) uiAlert('اول آدرس سرویس و کدِ همگام‌سازی را وارد کنید.'); return; }
   if(GS.pulling) return;
   if(GS.busy){ if(manual) gsRender('ارسال در حال انجام است؛ چند لحظهٔ دیگر دوباره بزنید.'); return; }
+  try{ await authEnsureFresh(); }catch(e){}
   GS.pulling = true;
   if(manual) gsRender('در حال دریافت…');
   let waiting = false;
@@ -5240,6 +5438,7 @@ async function gsPush(manual){
   if(!gsReady()){ if(manual) uiAlert('اول آدرس سرویس و کدِ همگام‌سازی را وارد کنید.'); return; }
   if(GS.busy) return;
   if(GS.pulling){ if(manual) gsRender('دریافت در حال انجام است؛ چند لحظهٔ دیگر دوباره بزنید.'); else gsQueue(); return; }
+  try{ await authEnsureFresh(); }catch(e){}
   GS.busy = true;
   let editedWhileSending = false, waiting = false;
   try{
@@ -5535,6 +5734,14 @@ window.addEventListener('load', ()=>{
   let fromLink = false;
   try{ fromLink = gsApplyLinkSetup(); }catch(e){}
   try{ gsRender(); }catch(e){}
+  try{ authRender(); }catch(e){}
+  try{ authEnsureFresh().then(()=>authRender()); }catch(e){}
+  try{
+    ['acctEmail','acctPass'].forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); authSignInClick(); } });
+    });
+  }catch(e){}
   if(fromLink){
     setTimeout(()=>{ try{ if(gsReady()){ gsTest(); setTimeout(()=>{ if(GS.auto) gsPull(true); }, 1200); } }catch(e){} }, 900);
   }
@@ -5544,6 +5751,7 @@ async function addProject(){
   const name = await uiPrompt('نام پروژه / پرونده:', 'پروژه ' + (state.projects.length+1), { title:'پروژهٔ تازه', ok:'بساز' });
   if(name === null) return;
   const p = { id:uid(), name: name || 'پروژه بدون نام', crop:'', year:'', owner:'', province:'', notes:'', createdAt: Date.now(), plots:[] };
+  if(authOn()){ p.ownerId = AUTH.uid; p.ownerName = authWho(); }   /* ۲٫۸٫۰: پروژه‌های تازه به نام سازنده ثبت می‌شوند */
   state.projects.push(p);
   state.activeId = p.id;
   save(); render();
@@ -6519,6 +6727,7 @@ function demoData(){
     { id:uid(), name:'قطعه جنوبی', code:'04', variety:'چمران', seedClass:'پرورش مادری', plantDate:'۱۴۰۴/۱۰/۲۰',
       seedRate:'۱۰۵', lastVisit:'۱۴۰۵/۰۷/۲۸', points:pts2, holes:[], mode:'geo', zone:40, north:true, warnings:[], raw:'', locked:false }
   ]};
+  if(authOn()){ p.ownerId = AUTH.uid; p.ownerName = authWho(); }   /* ۲٫۸٫۰ */
   state.projects.push(p); state.activeId = p.id;
   save(); render();
 }
@@ -7533,6 +7742,7 @@ const MP = (function(){
     if(!p){
       p = { id: uid(), name:'پروژه ' + ((state.projects||[]).length + 1), crop:'', year:'', owner:'',
             province:'', notes:'', createdAt: Date.now(), plots: [] };
+      if(typeof authOn === 'function' && authOn()){ p.ownerId = AUTH.uid; p.ownerName = authWho(); }   /* ۲٫۸٫۰ */
       state.projects.push(p);
     }
     if(!p.plots) p.plots = [];
@@ -8535,6 +8745,17 @@ render();
     'rep:close': el => closeProjectReport(),
     'rep:csv': el => projectReportCsv(),
     'rep:print': el => projectReportPrint(),
+
+    /* ── حساب کاربری ── */
+    'auth:signin': el => authSignInClick(),
+    'auth:signout': el => authSignOut().then(()=>{ authRender(); applyProjFilter(); render(); vToast('از حساب خارج شدید — داده‌ها روی این دستگاه محفوظ است', 2800); }),
+    'auth:open': el => {
+      try{ document.getElementById('toolsCard').open = true; document.getElementById('accountCard').open = true; }catch(e){}
+      try{ document.getElementById('accountCard').scrollIntoView({ block:'start', behavior:'smooth' }); }catch(e){}
+      try{ const em = document.getElementById('acctEmail'); if(em) setTimeout(()=>em.focus({ preventScroll:true }), 150); }catch(e){}
+    },
+    'proj:filter': el => projSetFilter(el.dataset.filter),
+    'proj:claim': el => projClaim(),
 
     /* ── همگام‌سازی دستی ── */
     'sync:exportOffline': el => syncExport(false),
