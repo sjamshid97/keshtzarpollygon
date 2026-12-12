@@ -850,7 +850,6 @@
   .seg-btn{flex:1; border:0; background:transparent; padding:9px 6px; border-radius:8px; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--ink-2); font-family:inherit}
   .seg-btn.active{background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14); color:var(--green)}
   .owner-chip{display:inline-flex; align-items:center; gap:4px; background:#eef4ff; border:1px solid #d3e0fb; color:#2b4a8b; border-radius:999px; font-size:10.5px; padding:1px 9px; font-weight:600}
-  .owner-chip.unowned{background:#fdf6ec; border-color:#f0ddb8; color:#8a6d1a}
   .owner-line{margin-top:3px}
   .pi-row{display:flex; align-items:center; gap:6px}
   .pi-txt{flex:1; min-width:0}
@@ -1300,7 +1299,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_demo_v1';
-const APP_VERSION = '2.8.1';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.8.2';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1914,8 +1913,9 @@ function render(){
     list.innerHTML = state.projects.map(p=>{
       const total = p.plots.reduce((s,pl)=>s + netAreaM2(pl)/10000, 0);
       const mine = projMine(p);
-      const ownerChip = p.ownerName ? '<span class="owner-chip">👤 ' + esc(p.ownerName) + '</span>'
-                      : (authOn() ? '<span class="owner-chip unowned">بدون مالک</span>' : '');
+      /* برچسب مالک فقط برای پروژه‌های دیگران؛ روی پروژهٔ خودتان ستاره کافی است */
+      const ownByMe = !!(p.ownerId && authOn() && p.ownerId === AUTH.uid);
+      const ownerChip = (p.ownerName && !ownByMe) ? '<span class="owner-chip">👤 ' + esc(p.ownerName) + '</span>' : '';
       const mineSvg = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M12 2.7l2.86 5.8 6.4.93-4.64 4.52 1.1 6.4L12 17.45 6.28 20.35l1.1-6.4L2.74 9.43l6.4-.93L12 2.7z" fill="' + (mine ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
       const star = authOn()
         ? '<button class="mine-star' + (mine ? ' on' : '') + '" data-act="proj:mineToggle" data-id="' + esc(p.id) + '" aria-pressed="' + (mine ? 'true' : 'false') + '" title="' + (mine ? 'برداشتن از «پروژه‌های من»' : 'افزودن به «پروژه‌های من»') + '" aria-label="' + (mine ? 'برداشتن از پروژه‌های من' : 'افزودن به پروژه‌های من') + '">' + mineSvg + '</button>'
@@ -1969,7 +1969,7 @@ function projCardHtml(p, totalHa, completePlots){
   return `<div class="card">
       <h2>مشخصات پروژه
         <span class="badge" id="projBadge">مجموع: ${faFixed(totalHa, 2)} هکتار · ${completePlots.toLocaleString('fa-IR')} قطعه</span>
-        ${p.ownerName ? `<span class="owner-chip">👤 ${esc(p.ownerName)}</span>` : (authOn() ? '<span class="owner-chip unowned">بدون مالک</span>' : '')}
+        ${(p.ownerName && !(p.ownerId && authOn() && p.ownerId === AUTH.uid)) ? `<span class="owner-chip">👤 ${esc(p.ownerName)}</span>` : ''}
       </h2>
       <div class="split">
         <div>
@@ -4884,6 +4884,21 @@ async function authSignOut(){
 const PF_KEY = 'seed_proj_filter_demo_v1';
 let PROJ_FILTER = 'all';
 try{ PROJ_FILTER = (localStorage.getItem(PF_KEY) === 'mine') ? 'mine' : 'all'; }catch(e){}
+/* مهاجرت یک‌بارمصرف: پروژه‌هایی که پیش از مدل ستاره‌ای به فرد مالک شده‌اند (ownerId)، ستارهٔ او را بگیرند */
+function mineMigrate(){
+  if(!authOn()) return 0;
+  let n = 0;
+  (state.projects||[]).forEach(p=>{
+    if(!p || p.ownerId !== AUTH.uid) return;
+    const hasArr = Array.isArray(p.memberIds);
+    if(hasArr && p.memberIds.indexOf(AUTH.uid) !== -1) return;
+    if(!hasArr) p.memberIds = [AUTH.uid]; else p.memberIds.push(AUTH.uid);
+    p.updatedAt = Date.now();   /* تا این تغییر بین دستگاه‌ها هم پخش شود */
+    n++;
+  });
+  if(n){ try{ save(); }catch(e){} try{ render(); }catch(e){} try{ vToast(n + ' پروژهٔ ثبت‌شدهٔ قبلی‌تان به «پروژه‌های من» منتقل شد ✓', 3400); }catch(e){} }
+  return n;
+}
 /* «پروژه‌های من» = پروژه‌هایی که خودِ این کاربر با «☆» علامت زده (روی حساب سینک می‌شود) */
 function projMine(p){ return !!(authOn() && p && Array.isArray(p.memberIds) && p.memberIds.indexOf(AUTH.uid) !== -1); }
 function toggleMineProject(p){
@@ -4937,6 +4952,7 @@ async function authSignInClick(){
   try{
     await authSignIn(email, pass);
     if(pw) pw.value = '';
+    try{ mineMigrate(); }catch(e){}
     authRender(); applyProjFilter(); render();
     try{ vToast('خوش آمدید، ' + authWho() + ' ✓', 2600); }catch(e){}
     /* بعد از ورود، یک دریافت تازه از سرور (با توکن تازه) */
@@ -5763,7 +5779,8 @@ window.addEventListener('load', ()=>{
   try{ fromLink = gsApplyLinkSetup(); }catch(e){}
   try{ gsRender(); }catch(e){}
   try{ authRender(); }catch(e){}
-  try{ authEnsureFresh().then(()=>authRender()); }catch(e){}
+  try{ authEnsureFresh().then(()=>{ authRender(); if(mineMigrate()){ try{ render(); }catch(e){} } }); }catch(e){}
+  try{ if(mineMigrate()){ render(); } }catch(e){}
   try{
     ['acctEmail','acctPass'].forEach(id=>{
       const el = document.getElementById(id);
