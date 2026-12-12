@@ -32,6 +32,8 @@ KEYS = [
     ("const GS_LOCAL = 'seed_cloud_v2';", "const GS_LOCAL = 'seed_cloud_demo_v2';", 1),
     ("localStorage.getItem('seed_gdrive_v1')", "localStorage.getItem('seed_gdrive_demo_v1')", 1),
     ("const BEAT_LOCAL = 'seed_beat_v1';", "const BEAT_LOCAL = 'seed_beat_demo_v1';", 1),
+    ("const AUTH_LOCAL = 'seed_cloud_auth_v1';", "const AUTH_LOCAL = 'seed_cloud_auth_demo_v1';", 1),
+    ("const PF_KEY = 'seed_proj_filter_v1';", "const PF_KEY = 'seed_proj_filter_demo_v1';", 1),
 ]
 BODY = '</head>\n<body>\n'
 TAIL = '</script>\n<script>\n\n</script>\n</body>\n</html>\n'
@@ -54,7 +56,7 @@ def build(index_text: str) -> str:
     cut = len(out) - len('</body>\n</html>\n')
     out = out[:cut] + bar + out[cut:]
     # نسخهٔ نمایشی هرگز نباید کلید حافظهٔ برنامهٔ اصلی را داشته باشد
-    for bad in ("'seed_coord_notebook_v1'", "'seedvisit_v1'", "'seed_cloud_v2'", "'seed_vsync_v1'"):
+    for bad in ("'seed_coord_notebook_v1'", "'seedvisit_v1'", "'seed_cloud_v2'", "'seed_vsync_v1'", "'seed_cloud_auth_v1'", "'seed_proj_filter_v1'"):
         if bad in out:
             raise SystemExit(f'ساخت نمایشی متوقف شد: کلید حافظهٔ برنامهٔ اصلی ({bad}) در نسخهٔ نمایشی مانده است.')
     return out
