@@ -942,7 +942,7 @@
           <button class="small" data-act="backup:importFile">بازیابی GeoJSON/JSON</button>
           <input type="file" id="importFile" accept=".json,.geojson" class="u-hidden" data-change="backup:import">
         </div>
-        <div class="hint">پشتیبان کامل شامل اطلاعات محرمانه، عکس‌ها و امضاهاست؛ آن را در جای امن نگه دارید. همگام‌سازی ابری خودکار عکس‌ها را منتقل نمی‌کند.</div>
+        <div class="hint">پشتیبان کامل شامل اطلاعات محرمانه، عکس‌ها و امضاهاست؛ آن را در جای امن نگه دارید. با «سرور ابری (Supabase)» عکس‌ها و امضاها خودکار میان دستگاه‌های تیم همگام می‌شوند.</div>
       </div>
 
       <details class="card fold" id="toolsCard"><summary class="fold-sum"><h2>⚙️ ابزارها و پشتیبان</h2></summary>
@@ -1296,7 +1296,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.8.2';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.9.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -2995,6 +2995,143 @@ async function vPhotoKeysOf(plotId, vid){
   });
 }
 
+/* ═══════════ سینک رسانه (عکس و امضا) با باکت خصوصی Supabase ═══════════
+   بعد از هر ادغام موفق با سرور، برای هر بازدید:
+     • رسانه‌ای که اینجا هست و روی سرور نیست، آپلود می‌شود؛
+     • رسانه‌ای که اینجا نیست و بازدید به آن اشاره می‌کند، از سرور دانلود می‌شود؛
+     • رسانه‌ای که دیگر هیچ بازدیدی به آن اشاره نمی‌کند، از سرور و از همین دستگاه حذف می‌شود
+       (پوششِ حذفِ عکس/امضا/بازدید از هر دستگاهی، بدون نیاز به نشانِ حذفِ جداگانه).
+   آدرس هر فایل در باکت «seed-media»:
+     v/<id-بازدید>/photo-<id-عکس>.jpg  ·  v/<id-بازدید>/sig.png (کشاورز)  ·  v/<id-بازدید>/sigx-<id>.png (کارشناس فنی)
+   «علامت محلی» فقط یاد می‌آورد که این دستگاه همین فایل را روی سرور دیده است؛ خودِ حقیقت را بازدید تعیین می‌کند. */
+const MEDIA_BUCKET = 'seed-media';
+const MEDIA_MARK = 'seed_media_up_v1';
+let MEDIA_BUSY = false;
+function mediaMarkRead(){ try{ return JSON.parse(localStorage.getItem(MEDIA_MARK) || '{}') || {}; }catch(e){ return {}; } }
+function mediaMarkWrite(o){ try{ localStorage.setItem(MEDIA_MARK, JSON.stringify(o)); }catch(e){} }
+async function vIdbKeys(store){ const d = await vDb();
+  return new Promise((res, rej) => { const rq = d.transaction(store, 'readonly').objectStore(store).getAllKeys();
+    rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error); }); }
+async function mediaCall(path, opt){ const r = await fetch(sbBase() + '/storage/v1/object/' + path, opt); if(!r.ok) throw await sbErr(r); return r; }
+async function mediaUpload(path, blob){
+  await mediaCall(MEDIA_BUCKET + '/' + path, { method: 'POST',
+    headers: sbHeaders({ 'Content-Type': (blob && blob.type) || 'image/jpeg', 'x-upsert': 'true' }), body: blob });
+}
+async function mediaDownload(path){
+  try{ return await (await mediaCall(MEDIA_BUCKET + '/' + path, { headers: sbHeaders() })).blob(); }
+  catch(e){ if(/HTTP (400|404)\b/.test((e && e.message) || '')) return null; throw e; }
+}
+async function mediaList(prefix){
+  const r = await mediaCall('list/' + MEDIA_BUCKET, { method: 'POST', headers: sbHeaders(),
+    body: JSON.stringify({ prefix: prefix, limit: 1000, offset: 0 }) });
+  const arr = await r.json();
+  return Array.isArray(arr) ? arr.map(o => o && o.name).filter(Boolean) : [];
+}
+async function mediaRemove(paths){ if(!paths.length) return;
+  const r = await mediaCall('remove/' + MEDIA_BUCKET, { method: 'POST', headers: sbHeaders(), body: JSON.stringify(paths) });
+  try{ await r.text(); }catch(e){}
+}
+/* پیمایش همهٔ بازدیدها (قطعه‌ها و گزارش‌های کلی) همراه با نگه‌دارندهٔ هرکدام */
+function mediaEachVisit(fn){
+  const seen = {};
+  (state.projects || []).forEach(p => {
+    (p.visits || []).forEach(v => { if (v && v.id && !seen[v.id]) { seen[v.id] = 1; fn(v, p); } });
+    (p.plots || []).forEach(pl => { (pl && Array.isArray(pl.visits) ? pl.visits : []).forEach(v => { if (v && v.id && !seen[v.id]) { seen[v.id] = 1; fn(v, pl); } }); });
+  });
+}
+/* شناسهٔ بازدیدهایی که در این وضعیت حذف‌شده‌اند (نشانِ حذفِ بازدید روی نگه‌دارنده) */
+function mediaGraveIds(){
+  const out = []; const add = g => { if (g && g.id) out.push(g.id); };
+  (state.projects || []).forEach(p => { (p.visitGrave || []).forEach(add);
+    (p.plots || []).forEach(pl => ((pl && pl.visitGrave) || []).forEach(add)); });
+  return out;
+}
+/* کارها و آدرس‌های انتظار برای یک بازدید */
+function mediaJobs(v, holder){
+  const jobs = [], hid = holder && holder.id;
+  (v.photos || []).forEach(ph => { if (ph && ph.id) jobs.push({ path: 'v/' + v.id + '/photo-' + ph.id + '.jpg', store: 'photos', key: vPhotoKey(hid, v.id, ph.id) }); });
+  if (v.sig && !v.sig.refused) jobs.push({ path: 'v/' + v.id + '/sig.png', store: 'sigs', key: vSigKey(v.id, 'f', null) });
+  if (v.sigExpert && v.sigExpert.id) jobs.push({ path: 'v/' + v.id + '/sigx-' + v.sigExpert.id + '.png', store: 'sigs', key: vSigKey(v.id, 'x', v.sigExpert) });
+  return jobs;
+}
+async function mediaSync(){
+  if (MEDIA_BUSY) return null;
+  if (GS.prov !== 'supabase' || !gsReady()) return null;   /* فقط با سرور ابری Supabase */
+  MEDIA_BUSY = true;
+  const stats = { up: 0, down: 0, del: 0, fail: 0 };
+  const mark = mediaMarkRead();
+  try {
+    /* ۱) آپلودِ هرچه اینجا هست و سرور ندارد؛ دانلودِ هرچه اینجا نیست و بازدید به آن اشارهٔ می‌کند */
+    const jobs = [];
+    mediaEachVisit((v, holder) => { const js = mediaJobs(v, holder); for (let i = 0; i < js.length; i++) jobs.push(js[i]); });
+    for (let i = 0; i < jobs.length; i++) {
+      const j = jobs[i];
+      let blob = null;
+      try { blob = await vIdbGet(j.store, j.key); } catch (e) { blob = null; }
+      if (blob) {
+        if (!mark[j.path]) {
+          try { await mediaUpload(j.path, blob); mark[j.path] = 1; stats.up++; }
+          catch (e) { console.warn('media upload failed', j.path, e); stats.fail++; }
+        }
+      } else {
+        try {
+          const b = await mediaDownload(j.path);
+          if (b) { await vIdbPut(j.store, j.key, b); mark[j.path] = 1; stats.down++; }
+        } catch (e) { console.warn('media download failed', j.path, e); stats.fail++; }
+      }
+      if (jobs.length > 6 && (i + 1) % 4 === 0) { try { gsRender('در حال همگام‌سازی رسانه… ' + vFa(i + 1) + ' از ' + vFa(jobs.length)); } catch (e) {} }
+    }
+    /* ۲) جاروگر محلی: هر چیزی که در وضعیت فعلی نیست، از این دستگاه پاک می‌شود */
+    const expected = new Set();
+    mediaEachVisit((v, holder) => mediaJobs(v, holder).forEach(j => expected.add(j.path)));
+    try {
+      const pk = await vIdbKeys('photos');
+      for (const key of pk) {
+        const parts = String(key).split('|');
+        if (parts.length !== 3) continue;
+        if (!expected.has('v/' + parts[1] + '/photo-' + parts[2] + '.jpg')) { try { await vIdbDel('photos', key); stats.del++; } catch (e) {} }
+      }
+      const sk = await vIdbKeys('sigs');
+      for (const key of sk) {
+        const str = String(key), ix = str.indexOf('|x|');
+        if (ix >= 0) {
+          const vid = str.slice(0, ix), sid = str.slice(ix + 3);
+          if (!expected.has('v/' + vid + '/sigx-' + sid + '.png')) { try { await vIdbDel('sigs', key); stats.del++; } catch (e) {} }
+        } else if (!expected.has('v/' + str + '/sig.png')) {
+          try { await vIdbDel('sigs', key); stats.del++; } catch (e) {}
+        }
+      }
+    } catch (e) { console.warn('media local janitor failed', e); }
+    /* ۳) جاروگر سرور: فهرست واقعی هر بازدید؛ هر فایل اضافه‌ای حذف می‌شود (از جمله بازدیدهای حذف‌شده) */
+    const prefixes = {};
+    mediaEachVisit(v => { prefixes['v/' + v.id + '/'] = 1; });
+    mediaGraveIds().forEach(id => { prefixes['v/' + id + '/'] = 1; });
+    const dels = [];
+    for (const prefix of Object.keys(prefixes)) {
+      try {
+        const names = await mediaList(prefix);
+        names.forEach(n => { const full = prefix + n; if (!expected.has(full)) dels.push(full); });
+      } catch (e) { console.warn('media list failed', prefix, e); stats.fail++; }
+    }
+    if (dels.length) {
+      try { await mediaRemove(dels); stats.del += dels.length; }
+      catch (e) { console.warn('media remove failed', e); stats.fail++; }
+    }
+    /* ۴) علامت‌ها فقط برای فایل‌هایی که هنوز انتظارشان می‌رود */
+    Object.keys(mark).forEach(k => { if (!expected.has(k)) delete mark[k]; });
+    mediaMarkWrite(mark);
+  } finally {
+    MEDIA_BUSY = false;
+    try { hydrateVisits(); } catch (e) {}
+  }
+  if (stats.fail > 0) {
+    try { cloudToast('⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — در تلاش بعدی دوباره تلاش می‌شود', 4200); } catch (e) {}
+  } else if (stats.up + stats.down + stats.del > 0) {
+    try { cloudToast('🖼 رسانه‌ها همگام شد (' + (stats.up ? '↑' + vFa(stats.up) + ' ' : '') + (stats.down ? '↓' + vFa(stats.down) + ' ' : '') + (stats.del ? 'حذف ' + vFa(stats.del) : '') + ')', 3200); } catch (e) {}
+  }
+  return stats;
+}
+
 /* ── قالب: بخش بازدیدها داخل کارت قطعه ── */
 function visitsHtml(pl){
   if (!pl) return '';
@@ -3105,7 +3242,7 @@ function visitEditorHtml(pl, v){
       ? '<div class="vs-warn">کشاورز از امضا امتناع کرد' + (v.sig.witness ? ' — شاهد: ' + esc(v.sig.witness) : '') + '</div>'
       : '<div class="vs-sig"><canvas data-sigcv="' + v.id + '"></canvas></div>'
         + '<div class="vs-sigmeta">کشاورز با انگشت امضا کند، بعد «ثبت امضا» را بزنید.</div>');
-  /* امضای کارشناس فنی: جدا از امضای کشاورز؛ تصویرش مثل امضای کشاورز فقط روی همین دستگاه می‌ماند */
+  /* امضای کارشناس فنی: جدا از امضای کشاورز؛ تصویرش هم با سرور همگام می‌شود */
   const sigX = v.sigExpert
     ? '<div class="vs-sig"><img data-sig="' + esc(vSigKey(v.id, 'x', v.sigExpert)) + '" alt="امضای کارشناس فنی">'
       + '<div class="vs-sigmeta">' + esc(v.sigExpert.name || 'کارشناس فنی') + ' · ' + esc(v.sigExpert.at || '')
@@ -3121,7 +3258,7 @@ function visitEditorHtml(pl, v){
     +   '<button class="small" data-act="visit:close" data-id="' + pl.id + '" data-vid="' + v.id + '">بستن</button>'
     + '</div>'
     + '<div class="vs-eb">' + copyBar + secs
-    + ((v.photos||[]).length || (v.sig && !v.sig.refused) || v.sigExpert ? '<div class="vs-warn">عکس‌ها و تصویر امضا میان دستگاه‌ها منتقل نمی‌شوند؛ برای گزارش کامل، از دستگاه ثبت‌کننده خروجی ورد بگیرید.</div>' : '')
+    + ((v.photos||[]).length || (v.sig && !v.sig.refused) || v.sigExpert ? '<div class="vs-warn">عکس‌ها و امضاها با «سرور ابری» میان دستگاه‌ها همگام می‌شوند؛ در حالت آفلاین روی همین دستگاه می‌مانند و پس از اتصال همگام می‌شوند.</div>' : '')
     + '<div class="vs-sec"><div class="vs-st">آفت‌ها، بیماری‌ها و علف‌های هرز</div>' + pests
     +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="p">+ افزودن ردیف</button></div>'
     + '<details class="vs-fold" data-fold="s:' + v.id + '"' + (foldS ? ' open' : '') + '><summary>نمونهٔ ارسالی و نتیجهٔ آزمایشگاه <span class="badge">' + vFa(nS) + '</span></summary><div class="vs-fold-b">' + (samples || '')
@@ -3514,7 +3651,7 @@ async function visitCopyFrom(holderId, vid){
 
 /* ── امضا ──
    هر بازدید دو امضا می‌تواند داشته باشد: کشاورز (v.sig) و کارشناس فنی (v.sigExpert).
-   مشخصات امضا (نام و تاریخ) همراه بازدید همگام می‌شود؛ خودِ تصویر فقط روی همین دستگاه می‌ماند (حافظهٔ «sigs»).
+   مشخصات امضا (نام و تاریخ) با بازدید همگام می‌شود و خودِ تصویر هم از راه باکت خصوصی با سرور رد و بدل می‌شود.
    v.sigExpert = { name, at, id } فقط وقتی ساخته می‌شود که کارشناس امضا کند؛ بازدیدهای بی‌امضا همان شکل قبلی
    را دارند و دستگاهی که هنوز نسخهٔ قبلی برنامه را دارد این بخش را دست‌نخورده نگه می‌دارد.
    کلید تصویر در حافظه:
@@ -3659,7 +3796,8 @@ function hydrateVisits(){
       if (!blob) { img.alt = 'عکس در این دستگاه نیست'; img.closest('.vs-ph')?.classList.add('vs-missing'); return; }
       const url = URL.createObjectURL(blob);
       V_URLS.set(key, url);
-      img.src = url;
+      img.src = url; img.alt = '';
+      const wrap = img.closest('.vs-ph'); if (wrap) wrap.classList.remove('vs-missing');
     } catch(e) {}
   });
   document.querySelectorAll('img[data-sig]').forEach(async img => {
@@ -5213,7 +5351,7 @@ async function gsRestoreVisit(){
     const details='پروژه: '+(lp.name||'—')+'\n'+(plotid ? 'قطعه: '+(lpl.name||'—') : 'گزارش کلی پروژه')+'\nتاریخ: '+(f.date||'—')+' · ساعت: '+(f.time||'—')+
       '\nنوع: '+(f.type||'—')+'\nعکس: '+(v.photos||[]).length+' · امضا: '+((v.sig||v.sigExpert)?'ثبت شده':'ثبت نشده')+
       '\n\nاین '+(plotid ? 'بازدید' : 'گزارش کلی')+' روی این دستگاه علامت حذف دارد ولی در سرور هست. آیا نسخهٔ سرور به همین دستگاه برگردد؟'+
-      '\nهیچ بازدیدی از سرور حذف نمی‌شود. فایل عکس و تصویر امضا نیز با سرور منتقل نمی‌شوند.';
+      '\nهیچ بازدیدی از سرور حذف نمی‌شود. عکس‌ها و تصویر امضا هم از راه باکت خصوصی سرور همگام می‌شوند.';
     if(!(await uiConfirm(details,{title:'بازگرداندن بازدید',ok:'بازگردانی بازدید'}))) return;
     // پس از تأیید، همان بازدید را دوباره از سرور بخوان؛ اگر عوض شده حدس نزن.
     const latest=await cloudPull();
@@ -5432,6 +5570,7 @@ async function gsMergeServer(d, source, manual){
   if(conf.length && manual && await vsAsk(conf)) conf = vConflicts(d.state, true);
   if(!conf.length && syncApply(data, source, { srv:true, quiet:true }) === true){
     vsAfterMerge(d.state);
+    try{ await mediaSync(); }catch(e){ console.warn('mediaSync', e); }
     gsConfSet(null);
     return true;
   }
@@ -5454,6 +5593,7 @@ async function gsPull(manual){
     GS.ready = true;
     if(!d || !d.state){
       gsRender('سرور خالی است — با «ارسال به سرور» این دستگاه نسخهٔ اول را بفرستد.');
+      try{ await mediaSync(); }catch(e){ console.warn('mediaSync', e); }
     } else {
       GS.lastPull = Date.now(); gsPersist();
       const before = state.projects.length;
@@ -5503,6 +5643,7 @@ async function gsPush(manual){
     vsSettled();
     gsRender('ارسال شد ✅ (' + faSync(state.projects.length) + ' پروژه · ' +
       faSync(state.projects.reduce((a,p)=>a+(p.plots||[]).length,0)) + ' قطعه)');
+    try{ await mediaSync(); }catch(e){ console.warn('mediaSync', e); }
   }catch(e){
     GS.pending = true;
     if(waiting) gsRender(gsConfMsg());
