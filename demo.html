@@ -1423,7 +1423,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_demo_v1';
-const APP_VERSION = '2.10.4';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.10.5';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -3157,8 +3157,9 @@ async function mediaList(prefix){
   const arr = await r.json();
   return Array.isArray(arr) ? arr.map(o => o && o.name).filter(Boolean) : [];
 }
+/* حذف چند فایل (مطابق storage-js رسمی): DELETE روی /object/{bucket} با بدنهٔ {"prefixes":[…]} */
 async function mediaRemove(paths){ if(!paths.length) return;
-  const r = await mediaCall('remove/' + MEDIA_BUCKET, { method: 'POST', headers: sbHeaders(), body: JSON.stringify(paths) });
+  const r = await mediaCall(MEDIA_BUCKET, { method: 'DELETE', headers: sbHeaders(), body: JSON.stringify({ prefixes: paths }) });
   try{ await r.text(); }catch(e){}
 }
 /* پیمایش همهٔ بازدیدها (قطعه‌ها و گزارش‌های کلی) همراه با نگه‌دارندهٔ هرکدام */
