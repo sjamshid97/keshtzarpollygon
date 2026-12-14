@@ -30,10 +30,10 @@ export async function fakeSupabase() {
       /* ── Storage (باکت seed-media) ── */
       if (p.startsWith('/storage/v1/object/')) {
         const rest = p.slice('/storage/v1/object/'.length);
-        if (rest === 'remove/seed-media' && q.method === 'POST') {
-          let arr = []; try { arr = JSON.parse(body) || []; } catch (e) { return send(r, 400, { message: 'bad json' }); }
-          (Array.isArray(arr) ? arr : []).forEach(k => S.files.delete(String(k)));
-          return send(r, 200, {});
+        if (rest === 'seed-media' && q.method === 'DELETE') {   /* مطابق storage-js رسمی: DELETE /object/{bucket} با بدنهٔ {"prefixes":[…]} */
+          let bq = {}; try { bq = JSON.parse(body) || {}; } catch (e) { return send(r, 400, { message: 'bad json' }); }
+          (Array.isArray(bq.prefixes) ? bq.prefixes : []).forEach(k => S.files.delete(String(k)));
+          return send(r, 200, []);
         }
         if (rest === 'list/seed-media' && q.method === 'POST') {
           let bq = {}; try { bq = JSON.parse(body) || {}; } catch (e) { return send(r, 400, { message: 'bad json' }); }
