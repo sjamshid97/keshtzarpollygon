@@ -3181,11 +3181,46 @@ function mediaJobs(v, holder){
   if (v.sigExpert && v.sigExpert.id) jobs.push({ path: 'v/' + v.id + '/sigx-' + v.sigExpert.id + '.png', store: 'sigs', key: vSigKey(v.id, 'x', v.sigExpert) });
   return jobs;
 }
+/* یک شکست رسانه معمولاً گذرا است (اینترنت لحظه‌ای، رفت‌وبرگشتِ توکن): هر کاری یک‌بار دوباره انجام می‌شود.
+   اگر باز هم شکست خورد، خودِ خطا برگردانده می‌شود تا دلیلش به کاربر نشان داده شود. */
+async function mediaRetry(fn){
+  try { return { ok: true, value: await fn() }; }
+  catch (e1) {
+    try { await new Promise(r => setTimeout(r, 700)); } catch (e) {}
+    try { return { ok: true, value: await fn() }; }
+    catch (e2) { return { ok: false, error: e2 }; }
+  }
+}
+/* این فایل مالِ کدام بازدید/گزارش است؟ برای پیامِ خطا: «بازدید ۱۴۰۳/۱۲/۱۰ — پروژه X / قطعه Y» */
+function mediaFailLabel(path){
+  try {
+    const m = /^v\/([^/]+)\//.exec(String(path || ''));
+    if (!m) return String(path);
+    const vid = m[1];
+    let label = null;
+    mediaEachVisit((v, holder) => {
+      if (label || v.id !== vid) return;
+      const f = v.f || {};
+      let projName = '', holderName = '';
+      (state.projects || []).forEach(p => {
+        if (p.id === holder.id) projName = p.name || '';
+        (p.plots || []).forEach(pl => { if (pl && pl.id === holder.id) { projName = p.name || ''; holderName = pl.name || ''; } });
+      });
+      label = (holderName ? 'بازدید قطعهٔ «' + holderName + '»' : 'گزارش کلی «' + projName + '»') + (f.date ? ' — تاریخ ' + f.date : '');
+      if (projName && holderName) label += ' — پروژهٔ «' + projName + '»';
+    });
+    return label || 'مسیر ' + path;
+  } catch (e) { return String(path); }
+}
 async function mediaSync(){
   if (MEDIA_BUSY) return null;
   if (GS.prov !== 'supabase' || !gsReady()) return null;   /* فقط با سرور ابری Supabase */
   MEDIA_BUSY = true;
   const stats = { up: 0, down: 0, del: 0, fail: 0 };
+  const fails = [];      /* {label, reason} — «فایل»هایی که واقعاً فرستاده/گرفته نشدند */
+  const janFails = [];   /* خطاهای «جاروگر سرور» (فهرست/حذفِ فایل‌های اضافی)؛ چیزی از دادهٔ کاربر پاک نمی‌کند */
+  const note = (path, e) => { try { fails.push({ label: mediaFailLabel(path), reason: String((e && e.message) || e || '') }); } catch (err) { fails.push({ label: String(path), reason: String(e || '') }); } };
+  const noteJan = (label, e) => { try { janFails.push({ label: String(label), reason: String((e && e.message) || e || '') }); } catch (err) { janFails.push({ label: String(label), reason: String(e || '') }); } };
   const mark = mediaMarkRead();
   try {
     /* ۱) آپلودِ هرچه اینجا هست و سرور ندارد؛ دانلودِ هرچه اینجا نیست و بازدید به آن اشارهٔ می‌کند */
@@ -3197,14 +3232,15 @@ async function mediaSync(){
       try { blob = await vIdbGet(j.store, j.key); } catch (e) { blob = null; }
       if (blob) {
         if (!mark[j.path]) {
-          try { await mediaUpload(j.path, blob); mark[j.path] = 1; stats.up++; }
-          catch (e) { console.warn('media upload failed', j.path, e); stats.fail++; }
+          const r = await mediaRetry(() => mediaUpload(j.path, blob));
+          if (r.ok) { mark[j.path] = 1; stats.up++; }
+          else { console.warn('media upload failed', j.path, r.error); stats.fail++; note(j.path, r.error); }
         }
       } else {
-        try {
-          const b = await mediaDownload(j.path);
-          if (b) { await vIdbPut(j.store, j.key, b); mark[j.path] = 1; stats.down++; }
-        } catch (e) { console.warn('media download failed', j.path, e); stats.fail++; }
+        const r = await mediaRetry(() => mediaDownload(j.path));
+        if (!r.ok) { console.warn('media download failed', j.path, r.error); stats.fail++; note(j.path, r.error); }
+        else if (r.value) { try { await vIdbPut(j.store, j.key, r.value); } catch (e) {} mark[j.path] = 1; stats.down++; }
+        /* r.value === null یعنی فایل روی سرور نیست (۴۰۰/۴۰۴): خطا نیست، فقط دانلودی ندارد */
       }
       if (jobs.length > 6 && (i + 1) % 4 === 0) { try { gsRender('در حال همگام‌سازی رسانه… ' + vFa(i + 1) + ' از ' + vFa(jobs.length)); } catch (e) {} }
     }
@@ -3238,11 +3274,11 @@ async function mediaSync(){
       try {
         const names = await mediaList(prefix);
         names.forEach(n => { const full = prefix + n; if (!expected.has(full)) dels.push(full); });
-      } catch (e) { console.warn('media list failed', prefix, e); stats.fail++; }
+      } catch (e) { console.warn('media list failed', prefix, e); noteJan('فهرست فایل‌های مسیر «' + prefix + '»', e); }
     }
     if (dels.length) {
       try { await mediaRemove(dels); stats.del += dels.length; }
-      catch (e) { console.warn('media remove failed', e); stats.fail++; }
+      catch (e) { console.warn('media remove failed', e); noteJan('حذف فایل‌های اضافی سرور', e); }
     }
     /* ۴) علامت‌ها فقط برای فایل‌هایی که هنوز انتظارشان می‌رود */
     Object.keys(mark).forEach(k => { if (!expected.has(k)) delete mark[k]; });
@@ -3251,8 +3287,21 @@ async function mediaSync(){
     MEDIA_BUSY = false;
     try { hydrateVisits(); } catch (e) {}
   }
+  /* گزارش نتیجه: خطای خودِ فایل‌ها با «فایل ناموفق»؛ خطای جاروگر جدا و با صراحتِ «داده‌ای پاک نمی‌شود» */
+  let report = '';
   if (stats.fail > 0) {
-    try { cloudToast('⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — در تلاش بعدی دوباره تلاش می‌شود', 4200); } catch (e) {}
+    const detail = fails.slice(0, 3).map(f => '• ' + escSync(f.label) + (f.reason ? ' — ' + escSync(String(f.reason).slice(0, 120)) : '')).join('<br>');
+    report = '⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — در تلاش بعدی خودکار دوباره تلاش می‌شود.' + (detail ? '<br>' + detail : '') + '<br><span class="u-fs10 c-muted">اگر یک فایل همیشه ناموفق می‌ماند، همان عکس/امضا را حذف و دوباره اضافه کنید.</span>';
+  }
+  if (janFails.length > 0) {
+    const detail = janFails.slice(0, 2).map(f => '• ' + escSync(f.label) + (f.reason ? ' — ' + escSync(String(f.reason).slice(0, 120)) : '')).join('<br>');
+    report += (report ? '<br>' : '') + '⚠ پاک‌سازیِ فایل‌های اضافی سرور انجام نشد (' + vFa(janFails.length) + ' مورد) — چیزی از اطلاعات شما پاک نمی‌شود.' + (detail ? '<br>' + detail : '');
+  }
+  if (report) { try { gsRender(report); } catch (e) {} }
+  if (stats.fail > 0) {
+    try { cloudToast('⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — جزئیات در کارت همگام‌سازی', 4200); } catch (e) {}
+  } else if (janFails.length > 0) {
+    try { cloudToast('⚠ پاک‌سازیِ فایل‌های اضافی سرور انجام نشد — اطلاعات شما در امان است', 4200); } catch (e) {}
   } else if (stats.up + stats.down + stats.del > 0) {
     try { cloudToast('🖼 رسانه‌ها همگام شد (' + (stats.up ? '↑' + vFa(stats.up) + ' ' : '') + (stats.down ? '↓' + vFa(stats.down) + ' ' : '') + (stats.del ? 'حذف ' + vFa(stats.del) : '') + ')', 3200); } catch (e) {}
   }
