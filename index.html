@@ -1418,7 +1418,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.10.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.10.1';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -8975,7 +8975,7 @@ function renderReports(){
       + '</div>'
       + (plots.length ? '<div class="rep-plots">' + plots.map(pl =>
           '<div class="rep-plot"><span><b>' + esc2(pl.name || 'قطعه') + '</b> <span class="rep-meta">· ' + ((pl.visits || []).length ? fa(pl.visits.length) + ' بازدید' : 'بدون بازدید') + '</span></span>'
-          + '<button class="small" data-act="visit:wordAll" data-id="' + pl.id + '">⬇ کارنامهٔ بازدیدها (ورد)</button></div>').join('')
+          + '<button class="small" data-act="rep:plotWord" data-proj="' + p.id + '" data-id="' + pl.id + '">⬇ کارنامهٔ بازدیدها (ورد)</button></div>').join('')
         + '</div>' : '')
       + '</div>';
   });
@@ -9206,6 +9206,8 @@ render();
     'visit:signXClear': el => visitSignClear(el.dataset.id, el.dataset.vid, 'x'),
     'visit:word': el => visitWord(el.dataset.id, el.dataset.vid),
     'visit:wordAll': el => visitWordAll(el.dataset.id),
+    /* گزارش‌ها: کارنامهٔ قطعهٔ هر پروژه — اول پروژهٔ صاحب قطعه فعال می‌شود */
+    'rep:plotWord': el => { selectProject(el.dataset.proj); visitWordAll(el.dataset.id); },
     'visit:copyFrom': el => visitCopyFrom(el.dataset.id, el.dataset.vid),
 
     /* ── نقشهٔ آفلاین ── */
