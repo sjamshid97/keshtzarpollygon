@@ -1420,7 +1420,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.10.3';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.10.4';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -3181,6 +3181,17 @@ function mediaJobs(v, holder){
   if (v.sigExpert && v.sigExpert.id) jobs.push({ path: 'v/' + v.id + '/sigx-' + v.sigExpert.id + '.png', store: 'sigs', key: vSigKey(v.id, 'x', v.sigExpert) });
   return jobs;
 }
+/* لاگرِ کاملاً بی‌صدا برای عیب‌یابی (هیچ اثر دیداری/UI ندارد).
+   فقط INSERT روی جدول seed_debug_log؛ کاربران عادی هیچ پالیسی خواندن/تغییر/حذف ندارند؛
+   خواندن فقط با دسترسی سرویس (پشتیبانی) انجام می‌شود. اگر خطا داد، نادیده گرفته می‌شود. */
+function dbgLog(event, detail){
+  try{
+    if (GS.prov !== 'supabase' || !gsReady()) return;
+    const body = JSON.stringify({ device: syncDeviceName(), event: String(event || '').slice(0, 80), detail: String(detail || '').slice(0, 1000) });
+    fetch(sbBase() + '/rest/v1/seed_debug_log', { method: 'POST',
+      headers: sbHeaders(), body: body }).catch(function(){});
+  }catch(e){}
+}
 /* یک شکست رسانه معمولاً گذرا است (اینترنت لحظه‌ای، رفت‌وبرگشتِ توکن): هر کاری یک‌بار دوباره انجام می‌شود.
    اگر باز هم شکست خورد، خودِ خطا برگردانده می‌شود تا دلیلش به کاربر نشان داده شود. */
 async function mediaRetry(fn){
@@ -3219,8 +3230,8 @@ async function mediaSync(){
   const stats = { up: 0, down: 0, del: 0, fail: 0 };
   const fails = [];      /* {label, reason} — «فایل»هایی که واقعاً فرستاده/گرفته نشدند */
   const janFails = [];   /* خطاهای «جاروگر سرور» (فهرست/حذفِ فایل‌های اضافی)؛ چیزی از دادهٔ کاربر پاک نمی‌کند */
-  const note = (path, e) => { try { fails.push({ label: mediaFailLabel(path), reason: String((e && e.message) || e || '') }); } catch (err) { fails.push({ label: String(path), reason: String(e || '') }); } };
-  const noteJan = (label, e) => { try { janFails.push({ label: String(label), reason: String((e && e.message) || e || '') }); } catch (err) { janFails.push({ label: String(label), reason: String(e || '') }); } };
+  const note = (path, e) => { try { fails.push({ label: mediaFailLabel(path), reason: String((e && e.message) || e || '') }); } catch (err) { fails.push({ label: String(path), reason: String(e || '') }); } dbgLog('media_file_fail', path + ' :: ' + String((e && e.message) || e || '')); };
+  const noteJan = (label, e) => { try { janFails.push({ label: String(label), reason: String((e && e.message) || e || '') }); } catch (err) { janFails.push({ label: String(label), reason: String(e || '') }); } dbgLog('media_janitor_fail', String(label) + ' :: ' + String((e && e.message) || e || '')); };
   const mark = mediaMarkRead();
   try {
     /* ۱) آپلودِ هرچه اینجا هست و سرور ندارد؛ دانلودِ هرچه اینجا نیست و بازدید به آن اشارهٔ می‌کند */
@@ -3271,20 +3282,21 @@ async function mediaSync(){
     mediaGraveIds().forEach(id => { prefixes['v/' + id + '/'] = 1; });
     const dels = [];
     for (const prefix of Object.keys(prefixes)) {
-      try {
-        const names = await mediaList(prefix);
-        names.forEach(n => { const full = prefix + n; if (!expected.has(full)) dels.push(full); });
-      } catch (e) { console.warn('media list failed', prefix, e); noteJan('فهرست فایل‌های مسیر «' + prefix + '»', e); }
+      const r = await mediaRetry(() => mediaList(prefix));
+      if (!r.ok) { console.warn('media list failed', prefix, r.error); noteJan('فهرست فایل‌های مسیر «' + prefix + '»', r.error); continue; }
+      (r.value || []).forEach(n => { const full = prefix + n; if (!expected.has(full)) dels.push(full); });
     }
     if (dels.length) {
-      try { await mediaRemove(dels); stats.del += dels.length; }
-      catch (e) { console.warn('media remove failed', e); noteJan('حذف فایل‌های اضافی سرور', e); }
+      const r = await mediaRetry(() => mediaRemove(dels));
+      if (r.ok) stats.del += dels.length;
+      else { console.warn('media remove failed', r.error); noteJan('حذف فایل‌های اضافی سرور', r.error); }
     }
     /* ۴) علامت‌ها فقط برای فایل‌هایی که هنوز انتظارشان می‌رود */
     Object.keys(mark).forEach(k => { if (!expected.has(k)) delete mark[k]; });
     mediaMarkWrite(mark);
   } finally {
     MEDIA_BUSY = false;
+    try { dbgLog('media_sync_summary', JSON.stringify({ up: stats.up, down: stats.down, del: stats.del, fail: stats.fail, janitor: janFails.length })); } catch (e) {}
     try { hydrateVisits(); } catch (e) {}
   }
   /* گزارش نتیجه: خطای خودِ فایل‌ها با «فایل ناموفق»؛ خطای جاروگر جدا و با صراحتِ «داده‌ای پاک نمی‌شود» */
@@ -3301,7 +3313,7 @@ async function mediaSync(){
   if (stats.fail > 0) {
     try { cloudToast('⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — جزئیات در کارت همگام‌سازی', 4200); } catch (e) {}
   } else if (janFails.length > 0) {
-    try { cloudToast('⚠ پاک‌سازیِ فایل‌های اضافی سرور انجام نشد — اطلاعات شما در امان است', 4200); } catch (e) {}
+    try { cloudToast('⚠ پاک‌سازیِ فایل‌های اضافی سرور انجام نشد — اطلاعات شما در امان است؛ جزئیات در کارت همگام‌سازی', 4200); } catch (e) {}
   } else if (stats.up + stats.down + stats.del > 0) {
     try { cloudToast('🖼 رسانه‌ها همگام شد (' + (stats.up ? '↑' + vFa(stats.up) + ' ' : '') + (stats.down ? '↓' + vFa(stats.down) + ' ' : '') + (stats.del ? 'حذف ' + vFa(stats.del) : '') + ')', 3200); } catch (e) {}
   }
@@ -5155,7 +5167,7 @@ async function authEnsureFresh(){
     const r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
       headers:{ apikey: GS.token, 'Content-Type':'application/json' },
       body: JSON.stringify({ refresh_token: AUTH.refresh }) });
-    if(!r.ok) return false;
+    if(!r.ok){ try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){} return false; }
     const j = await r.json();
     AUTH.token = j.access_token || AUTH.token;
     AUTH.refresh = j.refresh_token || AUTH.refresh;
@@ -5164,7 +5176,7 @@ async function authEnsureFresh(){
     if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
     authSave();
     return true;
-  }catch(e){ return false; }
+  }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} return false; }
 }
 async function authSignIn(email, pass){
   const base = sbBase();
@@ -5782,7 +5794,7 @@ async function gsPull(manual){
     }
   }catch(e){
     if(waiting) gsRender(gsConfMsg());
-    else { GS.ready = false; gsRender('⚠ دریافت ناموفق: ' + escSync(gsHumanErr(e))); }
+    else { GS.ready = false; gsRender('⚠ دریافت ناموفق: ' + escSync(gsHumanErr(e))); try{ dbgLog('sync_pull_fail', String((e && e.message) || e || '')); }catch(err){} }
   }
   finally{
     GS.pulling = false;
@@ -5823,7 +5835,7 @@ async function gsPush(manual){
   }catch(e){
     GS.pending = true;
     if(waiting) gsRender(gsConfMsg());
-    else gsRender('⚠ ارسال ناموفق: ' + escSync(gsHumanErr(e)) + ' — وقتی اتصال برقرار شد دوباره فرستاده می‌شود.');
+    else { gsRender('⚠ ارسال ناموفق: ' + escSync(gsHumanErr(e)) + ' — وقتی اتصال برقرار شد دوباره فرستاده می‌شود.'); try{ dbgLog('sync_push_fail', String((e && e.message) || e || '')); }catch(err){} }
   }
   finally{ GS.busy = false; if(editedWhileSending && GS.auto) gsQueue(); }
 }
