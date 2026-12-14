@@ -647,7 +647,9 @@
   #syncWarn > span{flex:1 1 220px}
   #syncWarn > button{flex:none}
   body.map-mode #storageWarn{display:none !important}
-  body.map-mode #syncWarn{display:none !important}
+  /* نقشه باز باشد هم هشدارِ توقفِ همگام‌سازی برای همیشه بالای صفحه شناور بماند؛
+     فقط نوار نقشه را نمی‌گیرد و با یک دکمهٔ «انتخاب نسخه» مستقیم رفع می‌شود. */
+  body.map-mode #syncWarn{display:flex !important; position:fixed; top:60px; inset-inline-start:10px; inset-inline-end:10px; z-index:55; margin:0; box-shadow:0 6px 22px rgba(0,0,0,.22); border:1px solid #e3c878}
   #authBanner{display:flex; align-items:center; gap:8px; flex-wrap:wrap; line-height:1.8; background:#eef4ff; border:1px solid #d3e0fb; color:#2b4a8b}
   #authBanner > span{flex:1 1 220px}
   #authBanner > button{flex:none}
@@ -1421,7 +1423,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_demo_v1';
-const APP_VERSION = '2.10.1';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.10.2';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -8968,6 +8970,9 @@ function renderReports(){
     let ha = 0;
     plots.forEach(pl => { try { const a = ringArea(pl.points || []), hs = (pl.holes || []).filter(h => h && h.length >= 3).reduce((t, h) => t + ringArea(h), 0); ha += Math.max(0, a - hs); } catch (e) {} });
     const nVisits = plots.reduce((t, pl) => t + ((pl.visits || []).length), 0) + ((p.visits || []).length);
+    const nGen = (Array.isArray(p.visits) ? p.visits.length : 0);
+    const genRow = '<div class="rep-plot"><span><b>گزارش کلی پروژه</b> <span class="rep-meta">· ' + (nGen ? fa(nGen) + ' گزارش' : 'ثبت نشده') + '</span></span>'
+      + '<button class="small" data-act="rep:plotWord" data-proj="' + p.id + '" data-id="' + p.id + '">⬇ کارنامهٔ گزارش‌های کلی (ورد)</button></div>';
     html += '<div class="card rep-proj"><div class="rep-hd"><div><b>' + esc2(p.name || 'پروژه') + '</b><div class="rep-meta">' + fa(plots.length) + ' قطعه · ' + fa(ha / 10000) + ' هکتار · ' + fa(nVisits) + ' بازدید/گزارش</div></div></div>'
       + '<div class="row">'
       + '<button class="small" data-act="rep:projPrint" data-id="' + p.id + '">🖨 چاپ / PDF</button>'
@@ -8976,10 +8981,10 @@ function renderReports(){
       + '<button class="small" data-act="rep:projCsv" data-id="' + p.id + '">⬇ CSV</button>'
       + '<button class="small" data-act="rep:projZip" data-id="' + p.id + '">⬇ GeoJSON تک‌تک قطعات</button>'
       + '</div>'
-      + (plots.length ? '<div class="rep-plots">' + plots.map(pl =>
+      + '<div class="rep-plots">' + genRow + plots.map(pl =>
           '<div class="rep-plot"><span><b>' + esc2(pl.name || 'قطعه') + '</b> <span class="rep-meta">· ' + ((pl.visits || []).length ? fa(pl.visits.length) + ' بازدید' : 'بدون بازدید') + '</span></span>'
           + '<button class="small" data-act="rep:plotWord" data-proj="' + p.id + '" data-id="' + pl.id + '">⬇ کارنامهٔ بازدیدها (ورد)</button></div>').join('')
-        + '</div>' : '')
+        + '</div>'
       + '</div>';
   });
   box.innerHTML = html || '<div class="empty">هنوز پروژه‌ای نساخته‌اید</div>';
