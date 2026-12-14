@@ -13,9 +13,13 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>دفترچه مختصات زمین‌های تولید بذر</title>
 <style>
+  /* وزیرمتن (OFL) — جاسازی‌شده تا برنامه کاملاً آفلاین کار کند */
+  @font-face{font-family:'Vazirmatn'; font-style:normal; font-weight:400; font-display:swap; src:url('fonts/Vazirmatn-Regular.woff2') format('woff2')}
+  @font-face{font-family:'Vazirmatn'; font-style:normal; font-weight:700; font-display:swap; src:url('fonts/Vazirmatn-Bold.woff2') format('woff2')}
+  @font-face{font-family:'Vazirmatn'; font-style:normal; font-weight:800; font-display:swap; src:url('fonts/Vazirmatn-ExtraBold.woff2') format('woff2')}
   :root{
-    --green:#1f6f43; --green-soft:#e8f3ec; --line:#dfe5e1; --ink:#1c2a22;
-    --muted:#647a6d; --bg:#f5f7f5; --card:#ffffff; --amber:#b4761a; --red:#b3352c;
+    --green:#175c38; --green-soft:#e7f3ec; --line:#dfe9e3; --ink:#133a29;
+    --muted:#5f7d6d; --bg:#f1f6f3; --card:#ffffff; --amber:#a86a10; --red:#b3352c;
   }
   *{box-sizing:border-box}
   body{
@@ -68,7 +72,12 @@
   .stats b{color:var(--green)}
   .hint{font-size:11.5px; color:var(--muted); margin-top:4px}
   .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
-  svg{display:block; background:#f2f7f3; border-radius:8px; width:100%; height:auto; border:1px solid var(--line)}
+  svg.sk{display:block; background:#f2f7f3; border-radius:8px; width:100%; height:auto; border:1px solid var(--line)}
+  .card svg{background:transparent}
+  .mine-star svg{width:21px; height:21px; flex:none}
+  .bottomnav svg{background:transparent !important; border:0 !important; width:24px; height:24px}
+  .brand-logo svg{background:transparent !important; border:0 !important; width:42px; height:42px}
+  .iconbtn svg{background:transparent !important; border:0 !important; width:20px; height:20px}
   svg.sk{touch-action:none; user-select:none; -webkit-user-select:none; background:#f4f9f5}
   svg.sk .vtx{fill:#fff; stroke:#1f6f43; stroke-width:2.2; cursor:grab; transition:r .08s}
   svg.sk .vtx:hover{fill:#dff0e6}
@@ -125,7 +134,7 @@
   .tab-sp{flex:1}
   .tab-note{font-size:11.5px; color:#dff0e6}
   body.map-mode .wrap{display:none}
-  #mapView{display:none; position:fixed; left:0; right:0; bottom:0; background:#dfe5e1; z-index:1}
+  #mapView{display:none; position:fixed; left:0; right:0; bottom:76px; background:#dfe5e1; z-index:1}
   body.map-mode #mapView{display:block}
   #mpCanvas{position:absolute; inset:0; touch-action:none; cursor:grab; width:100%; height:100%}
   #mpCanvas.dragging{cursor:grabbing}
@@ -137,7 +146,7 @@
          align-items:center; flex-wrap:nowrap; overflow-x:auto; padding:7px 9px}
   #mpTop b{font-size:13px; white-space:nowrap}
   #mpTop .sp{flex:0 0 4px}
-  #mpTop select{flex:0 1 150px; max-width:150px; min-width:96px; padding:5px 6px; font-size:12px}
+  #mpTop select{flex:0 0 auto; width:150px; max-width:150px; padding:5px 6px; font-size:12px}
   #mpTop button{flex:0 0 auto; white-space:nowrap; padding:6px 9px; font-size:12px}
   #mpTop::-webkit-scrollbar{height:4px}
   #mpTop button.on{background:var(--green); border-color:var(--green); color:#fff}
@@ -162,22 +171,39 @@
   #mpArea .hintline{font-size:10.5px; color:var(--muted); margin-top:5px; border-top:1px dashed var(--line); padding-top:5px; line-height:1.7}
   #mpArea .live{display:inline-block; width:7px; height:7px; border-radius:50%; background:#2f8f58; animation:blink 1.6s infinite}
   /* ---------- حالت صحرا: ثبت سریع رأس با GPS ---------- */
-  #mpField{display:none; left:10px; right:auto; bottom:74px; width:min(340px, calc(100% - 20px));
-           flex-direction:column; gap:6px; align-items:stretch; padding:8px 9px; z-index:7}
+  #mpField{display:none; left:10px; right:auto; bottom:10px; width:min(380px, calc(100% - 20px));
+           flex-direction:column; gap:9px; align-items:stretch; padding:12px; z-index:7;
+           background:var(--surface); border-radius:22px; border:1px solid var(--green-line);
+           box-shadow:0 -6px 34px rgba(16,48,36,.22)}
   body.field-mode #mpField{display:flex}
-  #mpField .fstat{display:flex; flex-direction:column; gap:1px; line-height:1.5}
-  #mpField .fstat b{font-size:12.5px; color:var(--green)}
-  #mpField .fstat span{font-size:11px; color:var(--muted)}
-  #mpField .fstat span b{font-size:11.5px; color:#12331f}
-  #mpField .frow{display:flex; gap:5px}
-  #mpField .fbtn{flex:1; min-height:44px; font-size:13px; font-weight:700; border-radius:9px;
+  body.field-mode #mpZoom{display:none}
+  #mpField::before{content:''; align-self:center; width:46px; height:4.5px; border-radius:999px;
+                   background:#d8e2dc; margin:-4px 0 2px}
+  #mpField .f-hd{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  #mpField .f-ttl{display:flex; align-items:center; gap:9px; min-width:0}
+  #mpField .f-hd b{font-size:15px; color:var(--ink); letter-spacing:-.2px; white-space:nowrap}
+  #mpField .f-count{flex:none; background:var(--green-50); color:var(--green-600); border:1px solid var(--green-line);
+                    font-size:11.5px; font-weight:700; border-radius:999px; padding:3px 12px; font-variant-numeric:tabular-nums}
+  #mpField .f-close{width:34px; height:34px; border-radius:12px; border:1px solid var(--line);
+                    background:var(--surface); color:var(--muted); font-size:14px; cursor:pointer;
+                    display:flex; align-items:center; justify-content:center; padding:0}
+  #mpField .f-close:active{transform:scale(.94)}
+  #mpField .fstat{display:block; font-size:11.5px; color:var(--ink-2); line-height:1.9;
+                  background:var(--green-50); border:1px solid var(--green-line);
+                  border-radius:14px; padding:8px 11px}
+  #mpField .fstat b{color:var(--green-600); font-size:12px}
+  #mpField .frow{display:flex; gap:7px}
+  #mpField .fbtn{flex:1; min-height:48px; font-size:13px; font-weight:700; border-radius:14px;
                  border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer;
-                 display:flex; align-items:center; justify-content:center; gap:4px; padding:4px 6px;
+                 display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 8px;
                  -webkit-tap-highlight-color:transparent; user-select:none}
   #mpField .fbtn:active{transform:scale(.98)}
-  #mpField .fbtn.primary{background:var(--green); border-color:var(--green); color:#fff; font-size:14px}
+  #mpField .fbtn.primary{background:var(--green); border-color:var(--green); color:#fff}
   #mpField .fbtn.primary.armed{background:#b5342a; border-color:#b5342a}
-  #mpField .fbtn.ghost{min-height:42px; font-size:11.5px; font-weight:600; color:#33544a; background:#f4f8f6}
+  #mpField .fbtn.f-big{min-height:58px; font-size:16px; font-weight:800; border-radius:16px; letter-spacing:-.2px}
+  #mpField .fbtn.f-outline{background:#fff; border:1.5px solid var(--green); color:var(--green-600)}
+  #mpField .fbtn.f-ghost2{background:var(--surface-2,#f2f7f3); border-color:transparent; color:var(--ink-2)}
+  #mpField .fbtn.ghost{min-height:44px; font-size:11.5px; font-weight:600; color:#33544a; background:#f4f8f6}
   #mpField .fbtn.on{background:var(--green-soft); border-color:var(--green); color:var(--green)}
   #mpField .facc{display:inline-block; min-width:44px}
 
@@ -198,11 +224,10 @@
   .mp-chip.total .cv{color:#fff}
   @media (max-width:760px){
     /* هدر جمع‌وجور تا نقشه بزرگ‌تر شود */
-    body.map-mode header.top{padding:7px 10px 6px}
-    body.map-mode header.top h1{font-size:14px; margin:0}
-    body.map-mode header.top p{display:none}
-    body.map-mode header.top .tabs{margin-top:5px}
-    body.map-mode header.top .tab{min-height:40px; font-size:12.5px; padding:8px 12px}
+    body.map-mode header.top{padding:6px 10px}
+    body.map-mode .brand-txt h1{font-size:15px; margin:0}
+    body.map-mode .brand-txt p{display:none}
+    body.map-mode .brand-logo svg{width:32px; height:32px}
     /* دکمه‌ها و فیلدها با اندازهٔ انگشت */
     #mpTop button, #mpZoom button{min-height:40px; font-size:12.5px; padding:8px 10px}
     #mpTop select{min-height:40px; font-size:13px}
@@ -214,12 +239,12 @@
     #docView .sumtable{font-size:11px}
     #docView .sumtable th, #docView .sumtable td{padding:4px 5px}
     #mpPanel select, #mpPanel input[type=number], #mpDocView, .fld input, .fld select, textarea, input, select{font-size:16px}
-    #mpField{left:8px; right:8px; width:auto; bottom:8px}
+    #mpField{left:8px; right:8px; width:auto; bottom:8px; border-radius:20px}
     /* در حالت صحرا فقط نوار ثبت می‌ماند؛ کارت مساحت و نوار مجموع جمع می‌شوند (عددشان داخل خودِ نوار هست) */
     body.field-mode #mpArea{display:none}
     body.field-mode #mpSumBar{display:none}
     body.field-mode #mpZoom{bottom:196px}
-    body.field-mode #mpToast{bottom:196px}
+    body.field-mode #mpToast{bottom:336px}
     #mpSumBar{left:8px; right:8px; bottom:8px}
     #mpInfo{display:none}
     #mpAttr{display:none}
@@ -237,7 +262,7 @@
   @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
   @media (max-width:760px){
     /* روی موبایل کارت مساحت زیر نوار ابزار بالایی می‌نشیند تا همیشه دیده شود */
-    #mpArea{top:60px; bottom:auto; left:10px; right:10px; max-width:none; min-width:0; padding:7px 10px; z-index:5}
+    #mpArea{top:78px; bottom:auto; left:10px; right:10px; max-width:none; min-width:0; padding:7px 10px; z-index:5}
     #mpArea .big{font-size:16px; line-height:1.25}
     #mpArea .sub{font-size:10.5px}
     #mpArea .hintline{margin-top:3px; padding-top:3px; font-size:10px}
@@ -337,16 +362,16 @@
 
   /* ═══════════ سیستم طراحی ۱٫۱۲ — خاکستری حرفه‌ای + لهجهٔ سبز ═══════════ */
   :root{
-    /* رنگ — ۱۲ توکن، نه ۱۰۶ رنگ پراکنده */
-    --ink:#1b232a; --ink-2:#4b5763; --muted:#6f7b87; --faint:#98a3ae;
-    --bg:#f6f7f8; --surface:#ffffff; --surface-2:#fafbfc;
-    --line:#e4e8eb; --line-2:#eef1f3;
-    --green:#17794f; --green-600:#116341; --green-50:#eaf5ef; --green-line:#cfe6da;
+    /* رنگ — ۱۲ توکن، نه ۱۰۶ رنگ پراکنده (هم‌سو با طرح تازه) */
+    --ink:#123a29; --ink-2:#3f5b4c; --muted:#5f7d6d; --faint:#a4b9ad;
+    --bg:#f1f6f3; --surface:#ffffff; --surface-2:#f7faf8;
+    --line:#dfe9e3; --line-2:#ecf2ee;
+    --green:#175c38; --green-600:#144a30; --green-50:#e7f3ec; --green-line:#cbe5d3;
     --amber:#a86a10; --amber-50:#fdf5e7; --red:#b3372e; --red-50:#fdeeec; --blue:#2a5d9f; --blue-50:#eaf1fa;
     /* فاصله و گردی و سایه */
-    --r-lg:12px; --r-md:9px; --r-sm:7px;
-    --sh-1:0 1px 2px rgba(20,30,40,.05);
-    --sh-2:0 8px 24px -16px rgba(20,30,40,.4);
+    --r-lg:20px; --r-md:14px; --r-sm:10px;
+    --sh-1:0 1px 2px rgba(16,48,36,.06);
+    --sh-2:0 12px 30px -14px rgba(16,48,36,.45);
     /* سازگاری با کدهای قبلی */
     --green2:var(--green); --green-soft:var(--green-50);
     --shadow:var(--sh-1);
@@ -359,6 +384,52 @@
     --grey-2:#8a8f8b; --grey-3:#555555; --blue-2:#1a4f8a; --blue-2-50:#e8f0fb;
   }
   body{background:var(--bg); color:var(--ink); font-size:13.5px; -webkit-font-smoothing:antialiased}
+
+  /* ── هدر برند (طرح تازه) ── */
+  .brand{display:flex; align-items:center; gap:12px; padding:10px 2px 12px}
+  .brand-logo{display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 3px 6px rgba(19,74,48,.35))}
+  .brand-txt{min-width:0; flex:1}
+  .brand-txt h1{margin:0 !important; font-size:16.5px !important; font-weight:800; color:var(--ink); display:block !important; letter-spacing:-.2px}
+  .brand-txt h1::before{display:none !important}
+  .brand-txt p{margin:1px 0 0 !important; font-size:11.5px; color:var(--muted) !important; max-width:none !important; opacity:1 !important}
+  .iconbtn{width:40px; height:40px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink-2); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:.15s}
+  .iconbtn:hover{background:var(--green-50); color:var(--green-600); border-color:var(--green-line)}
+  @media print{ .brand{display:none} }
+
+  /* ── کارتِ آمار (طرح تازه) ── */
+  .hero{display:flex; align-items:center; justify-content:space-evenly; gap:8px;
+    background:linear-gradient(155deg,#1b5e3b 0%,#144a30 100%); color:#fff;
+    border-radius:22px; padding:16px 14px; margin:2px 2px 6px; box-shadow:0 14px 30px -16px rgba(16,48,36,.55);}
+  .hero-stat{display:flex; flex-direction:column; align-items:center; gap:2px; min-width:84px}
+  .hero-stat b{font-size:25px; font-weight:800; letter-spacing:-.5px; line-height:1.25; font-variant-numeric:tabular-nums}
+  .hero-stat span{font-size:11px; opacity:.82; font-weight:600}
+  .hero-div{width:1px; align-self:stretch; background:rgba(255,255,255,.22); border-radius:1px}
+  .hero-note{font-size:11px; color:var(--muted); padding:0 6px 10px; text-align:center}
+  .hero-note b{color:var(--ink-2); font-weight:700}
+  @media print{ .hero,.hero-note{display:none !important} }
+
+  /* ── ناوبری پایین ── */
+  .bottomnav{position:fixed; z-index:60; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:6px;
+    background:rgba(255,255,255,.96); backdrop-filter:saturate(160%) blur(10px);
+    border-top:1px solid var(--line); padding:6px 14px calc(6px + env(safe-area-inset-bottom, 0px));}
+  .bn-item{flex:1; max-width:170px; display:flex; flex-direction:column; align-items:center; gap:2px;
+    background:transparent; border:0; border-radius:16px; padding:6px 4px 5px; color:var(--muted); cursor:pointer; transition:.15s; font-family:inherit}
+  .bn-item span{font-size:11.5px; font-weight:600}
+  .bn-item.active{color:var(--green-600)}
+  .bn-item.active svg{background:var(--green-50) !important; border-radius:16px; padding:7px; width:38px; height:38px}
+  .bn-item:hover{color:var(--green-600)}
+  @media print{ .bottomnav{display:none !important} body{padding-bottom:0 !important} }
+  @media (max-width:760px){ .bottomnav{gap:2px} .bn-item{max-width:none} }
+  /* فاصلهٔ پایین تا محتوا زیر نوار نرود */
+  body{padding-bottom:76px}
+
+  /* ── کارت‌های گزارش‌ها ── */
+  .rep-proj{padding:12px 14px}
+  .rep-proj .rep-hd{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px}
+  .rep-proj .rep-hd b{font-size:13.5px; font-weight:800}
+  .rep-proj .rep-meta{font-size:11px; color:var(--muted)}
+  .rep-proj .rep-plots{display:flex; flex-direction:column; gap:6px; margin-top:6px}
+  .rep-proj .rep-plot{display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--surface-2); border:1px solid var(--line-2); border-radius:12px; padding:8px 10px; font-size:12px}
 
   /* ── هدر ── */
   header.top{
@@ -575,6 +646,7 @@
   #syncWarn{display:flex; align-items:center; gap:8px; flex-wrap:wrap; line-height:1.8}
   #syncWarn > span{flex:1 1 220px}
   #syncWarn > button{flex:none}
+  body.map-mode #storageWarn{display:none !important}
   body.map-mode #syncWarn{display:none !important}
   #authBanner{display:flex; align-items:center; gap:8px; flex-wrap:wrap; line-height:1.8; background:#eef4ff; border:1px solid #d3e0fb; color:#2b4a8b}
   #authBanner > span{flex:1 1 220px}
@@ -851,8 +923,11 @@
   .seg-btn.active{background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14); color:var(--green)}
   .owner-chip{display:inline-flex; align-items:center; gap:4px; background:#eef4ff; border:1px solid #d3e0fb; color:#2b4a8b; border-radius:999px; font-size:10.5px; padding:1px 9px; font-weight:600}
   .owner-line{margin-top:3px}
-  .pi-row{display:flex; align-items:center; gap:6px}
+  .pi-row{display:flex; align-items:center; gap:10px}
   .pi-txt{flex:1; min-width:0}
+  .pi-ic{flex:none; width:46px; height:46px; border-radius:15px; background:var(--green-50);
+         border:1px solid var(--green-line); display:flex; align-items:center; justify-content:center; color:var(--green-600)}
+  .proj-item.active .pi-ic{background:#fff; border-color:var(--green-line)}
   .mine-star{flex:none; font-size:21px; line-height:1; padding:10px 12px; border:1px solid transparent; background:transparent; color:#c9a227; cursor:pointer; border-radius:12px; font-family:inherit}
   .mine-star:hover{background:#fdf6ec; border-color:#f0ddb8}
   .mine-star.on{color:#e6a700}
@@ -876,6 +951,13 @@
   .addplotbar{display:flex; justify-content:center; margin:0 0 10px}
   .addplotbar .primary{min-width:240px; min-height:48px; font-size:14px}
 
+  /* کشوی «ابزارها و پشتیبان» به‌شکل ردیفِ سبزِ روشنِ طرح تازه */
+  #toolsCard{border-color:var(--green-line); box-shadow:var(--sh-1)}
+  #toolsCard > .fold-sum{background:var(--green-50); border-radius:14px}
+  #toolsCard[open] > .fold-sum{border-radius:14px 14px 0 0; border-bottom:1px solid var(--green-line)}
+  #toolsCard > .fold-sum h2{color:var(--green-600)}
+  #toolsCard > .fold-sum:hover{background:#dff0e6}
+
   /* ── ۲٫۷٫۰: کشوی «ابزارها و پشتیبان» ── */
   .acc-inner{border:1px solid var(--line); border-radius:10px; margin:0 16px 12px; overflow:hidden}
   .acc-inner > summary{list-style:none; cursor:pointer; padding:10px 12px; font-weight:600; font-size:13px; background:var(--surface-2,#f2f7f3); display:flex; align-items:center; gap:8px; user-select:none}
@@ -887,8 +969,18 @@
 </head>
 <body>
 <header class="top">
-  <h1>دفترچهٔ مختصات زمین‌های تولید بذر گواهی‌شده</h1>
-  <p>ثبت، ذخیره و خروجی گرفتن مختصات هر پروژه / قطعه — خروجی استاندارد <b>GeoJSON (WGS84 / RFC 7946)</b> — بدون نیاز به اینترنت؛ حساب تیمی اختیاری برای کار گروهی</p>
+  <div class="brand">
+    <div class="brand-logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="42" height="42"><rect x="2" y="2" width="44" height="44" rx="13" fill="#175c38"/><g fill="#ffffff"><rect x="13" y="13" width="9" height="9" rx="2.4"/><rect x="26" y="13" width="9" height="9" rx="2.4" opacity=".88"/><rect x="13" y="26" width="9" height="9" rx="2.4" opacity=".88"/><rect x="26" y="26" width="9" height="9" rx="2.4" opacity=".6"/></g></svg>
+    </div>
+    <div class="brand-txt">
+      <h1>دفترچهٔ مختصات</h1>
+      <p>زمین‌های تولید بذر</p>
+    </div>
+    <button class="iconbtn" data-act="tools:toggle" aria-label="ابزارها و پشتیبان" title="ابزارها و پشتیبان">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></svg>
+    </button>
+  </div>
   <div id="storageWarn" class="warn-box u-hidden">
     ⚠ در این حالت پیش‌نمایش، ذخیره‌سازی مرورگر غیرفعال است. فایل را دانلود کنید و در مرورگر خودتان باز کنید تا اطلاعات ذخیره شود. تا آن موقع، از دکمهٔ «پشتیبان JSON» استفاده کنید.
   </div>
@@ -900,21 +992,17 @@
     <span>🔐 برای استفادهٔ تیمی وارد حساب خود شوید تا پروژه‌ها به نام شما ثبت شوند و همگام‌سازی ایمن شود.</span>
     <button class="small primary" data-act="auth:open">ورود به حساب</button>
   </div>
-  <div class="tabs">
-    <button class="tab active" id="tabDoc" data-act="view:doc">📓 دفترچه</button>
-    <button class="tab" id="tabMap" data-act="view:map">🗺 نقشهٔ تعاملی (آفلاین)</button>
-    <span class="tab-sp"></span>
-    <span class="tab-note" id="mapNote"></span>
-  </div>
 </header>
 
 <div class="wrap" id="docView">
-  <div class="kpis" id="kpiStrip">
-    <div class="kpi"><span class="l">پروژه‌ها</span><span class="v" id="kpiProj">۰</span></div>
-    <div class="kpi"><span class="l">قطعات</span><span class="v" id="kpiPlots">۰</span></div>
-    <div class="kpi"><span class="l">مساحت کل</span><span class="v" id="kpiArea">۰ <small>هکتار</small></span></div>
-    <div class="kpi alt"><span class="l">آخرین بازدید ثبت‌شده</span><span class="v u-fs15" id="kpiVisit">—</span></div>
+  <div class="hero" id="heroStats" aria-label="آمار کلی">
+    <div class="hero-stat"><b id="kpiAreaHero">۰٫۰۰</b><span>هکتار</span></div>
+    <div class="hero-div" aria-hidden="true"></div>
+    <div class="hero-stat"><b id="kpiPlotsHero">۰</b><span>قطعه</span></div>
+    <div class="hero-div" aria-hidden="true"></div>
+    <div class="hero-stat"><b id="kpiProjHero">۰</b><span>پروژه</span></div>
   </div>
+  <div class="hero-note">آخرین بازدید ثبت‌شده: <b id="kpiVisitHero">—</b></div>
   <div class="grid">
 
     <!-- ستون پروژه‌ها -->
@@ -1110,6 +1198,22 @@
 
 
 <!-- ================= نمای نقشهٔ تعاملی (ادغام‌شده با دادهٔ دفترچه) ================= -->
+<div class="wrap u-hidden" id="reportsView">
+  <div class="card">
+    <h2>گزارش‌ها و خروجی‌ها</h2>
+    <p class="hint u-lh185">همهٔ خروجی‌ها از محتوای فعلی پروژه‌ها ساخته می‌شود؛ <b>فرمتِ خروجی ورد و چاپ دقیقاً مثل قبل است</b>.</p>
+    <div class="row">
+      <button class="primary u-flex1" data-act="exp:allGeo">⬇ GeoJSON همهٔ پروژه‌ها</button>
+      <button class="u-flex1" data-act="exp:allKml">⬇ KML همهٔ پروژه‌ها</button>
+      <button data-act="exp:allCsv">⬇ CSV همهٔ پروژه‌ها</button>
+    </div>
+    <div class="row u-mt8">
+      <button class="small primary u-flex1" data-act="rep:open">📋 گزارش پروژه‌ها (فهرست)</button>
+    </div>
+  </div>
+  <div id="repProjects"></div>
+</div>
+
 <div id="mapView">
   <canvas id="mpCanvas"></canvas>
   <svg id="mpOv"></svg>
@@ -1147,7 +1251,7 @@
   <div class="mpbar" id="mpZoom">
     <button data-act="mp:zoomIn">+</button>
     <button data-act="mp:zoomOut">−</button>
-    <button data-act="mp:center" title="مرکز پروژه">⌖</button>
+    <button data-act="mp:center" title="مرکز پروژه" aria-label="مرکز پروژه" style="font-size:10.5px; font-weight:700">مرکز</button>
   </div>
 
   <!-- داک ویرایش لمسی: با نگه‌داشتن ۱٫۵ ثانیه روی نقشه باز می‌شود -->
@@ -1176,20 +1280,23 @@
     <div class="sub" id="mpAreaSub">مساحت خالص</div>
     <div class="hintline" id="mpAreaMeta">برای دیدن مساحت، یک قطعه انتخاب کنید</div>
   </div>
-  <div class="mpbar" id="mpField">
-    <div class="fstat">
-      <b id="mpFieldTitle">حالت صحرا</b>
-      <span id="mpFieldStat">در حال گرفتن سیگنال GPS…</span>
+  <div class="mpbar" id="mpField" role="dialog" aria-label="حالت صحرا">
+    <div class="f-hd">
+      <div class="f-ttl">
+        <b id="mpFieldTitle">ثبت رأس‌های قطعه</b>
+        <span class="f-count" id="mpFieldCount">۰ رأس</span>
+      </div>
+      <button class="f-close" data-act="field:exit" aria-label="بستن حالت صحرا" title="بستن">×</button>
     </div>
+    <div class="fstat" id="mpFieldStat">در حال گرفتن سیگنال GPS…</div>
+    <button class="fbtn primary f-big" id="mpFixBtn" data-act="field:capture">＋ ثبت رأس در موقعیت من</button>
     <div class="frow">
-      <button class="fbtn primary" id="mpFixBtn" data-act="field:capture">📍 ثبت رأس</button>
-      <button class="fbtn" data-act="field:undo">↶ آخرین</button>
-      <button class="fbtn" data-act="field:finish">✓ پایان</button>
+      <button class="fbtn f-outline" data-act="field:finish">✓ پایان و ذخیره</button>
+      <button class="fbtn f-ghost2" data-act="field:undo">↶ آخرین رأس</button>
     </div>
     <div class="frow">
       <button class="fbtn ghost" data-act="field:newPlot">＋ قطعهٔ جدید</button>
       <button class="fbtn ghost" id="mpAutoBtn" data-act="field:auto">ثبت خودکار: خاموش</button>
-      <button class="fbtn ghost" data-act="field:exit">بستن</button>
     </div>
   </div>
   <div class="mpbar" id="mpSumBar"><span class="lbl">مجموع مساحت پروژه‌ها:</span></div>
@@ -1293,10 +1400,25 @@
   <div id="mpToast"></div>
 </div>
 
+<nav class="bottomnav" id="bottomNav" aria-label="ناوبری اصلی">
+  <button class="bn-item active" id="bnDoc" data-act="view:doc" aria-current="page">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2" stroke="currentColor" stroke-width="1.7"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2" stroke="currentColor" stroke-width="1.7"/><rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2" stroke="currentColor" stroke-width="1.7"/></svg>
+    <span>دفترچه</span>
+  </button>
+  <button class="bn-item" id="bnMap" data-act="view:map">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.2 4.6 3.6 6.9v12.5l5.6-2.3m0-12.5 5.6 1.5m-5.6-1.5v12.5m5.6-11 5.6-2.2v12.4l-5.6 2.3m0-12.5v12.4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span>نقشه</span>
+  </button>
+  <button class="bn-item" id="bnReports" data-act="view:reports">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20.5v-15A1.5 1.5 0 0 1 6.5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 12.5h5M9.5 16h5M9.5 9h1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <span>گزارش‌ها</span>
+  </button>
+</nav>
+
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.9.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.10.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1899,9 +2021,11 @@ function refreshSumCard(now){
 }
 
 function render(){
+  try{ if(document.body.classList.contains('reports-mode')) renderReports(); }catch(e){}
   try{ if(typeof vPadsKeep === 'function') vPadsKeep(); }catch(e){}
   try{ renderKPIs(); }catch(e){}
   // لیست پروژه‌ها
+  const gridIc = '<span class="pi-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7.4" height="7.4" rx="2.2" fill="currentColor"/><rect x="13.1" y="3.5" width="7.4" height="7.4" rx="2.2" fill="currentColor" opacity=".75"/><rect x="3.5" y="13.1" width="7.4" height="7.4" rx="2.2" fill="currentColor" opacity=".75"/><rect x="13.1" y="13.1" width="7.4" height="7.4" rx="2.2" fill="currentColor" opacity=".45"/></svg></span>';
   const list = document.getElementById('projList');
   document.getElementById('projCount').textContent = state.projects.length;
   if(!state.projects.length){
@@ -1919,6 +2043,7 @@ function render(){
         : '';
       return `<div class="proj-item ${p.id===state.activeId?'active':''}" data-act="proj:select" data-id="${p.id}" data-mine="${mine?'1':'0'}">
         <div class="pi-row">
+          ${gridIc}
           <div class="pi-txt">
             <div class="t">${esc(p.name)}</div>
             <div class="s">${esc(p.year||'')} ${p.crop?'· '+esc(p.crop):''} · ${p.plots.length.toLocaleString('fa-IR')} قطعه · <b class="c-accent">${faFixed(total, 2)} هکتار</b></div>
@@ -6969,10 +7094,10 @@ function renderKPIs(){
     if(d && dk > lastKey){ lastKey = dk; last = d; }
   }); }catch(e){}
   const put = (id, html) => { const el = document.getElementById(id); if(el) el.innerHTML = html; };
-  put('kpiProj',  numFa(ps.length));
-  put('kpiPlots', numFa(plots));
-  put('kpiArea',  numFa(m2/10000, 2) + ' <small>هکتار</small>');
-  put('kpiVisit', last ? esc(last) : '—');
+  put('kpiProjHero',  numFa(ps.length));
+  put('kpiPlotsHero', numFa(plots));
+  put('kpiAreaHero',  numFa(m2/10000, 2));
+  put('kpiVisitHero', last ? esc(last) : '—');
 }
 
 /* ---------- گزارش لیست پروژه‌ها ---------- */
@@ -7342,10 +7467,10 @@ const MP = (function(){
         const haTxt = Number(netA/10000).toLocaleString('fa-IR', { minimumFractionDigits: netA/10000 < 1 ? 2 : 1,
                         maximumFractionDigits: netA/10000 < 1 ? 2 : 1 }) + ' هکتار';
         out += `<text class="u-halo" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" font-size="11.5"
-          font-family="Tahoma" fill="#12331f">${escapeHtml(f.pl.name||('قطعه '+(f.idx+1)))}</text>`;
+          font-family="Vazirmatn,Tahoma,sans-serif" fill="#12331f">${escapeHtml(f.pl.name||('قطعه '+(f.idx+1)))}</text>`;
         // مساحت روی همهٔ قطعات همیشه نمایش داده می‌شود (قطعهٔ انتخاب‌شده پررنگ‌تر)
         out += `<text class="u-halo-2" x="${mx.toFixed(1)}" y="${(my+14).toFixed(1)}" text-anchor="middle" font-size="${isSel?11.5:11}"
-          font-family="Tahoma" font-weight="${isSel?700:500}" fill="${isSel?'#1f6f43':'#2c4437'}">${haTxt}</text>`;
+          font-family="Vazirmatn,Tahoma,sans-serif" font-weight="${isSel?700:500}" fill="${isSel?'#1f6f43':'#2c4437'}">${haTxt}</text>`;
       }
     });
     // برچسب مجموع هر پروژه (بالای محدودهٔ همان پروژه)
@@ -7364,9 +7489,9 @@ const MP = (function(){
           <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="8"
             fill="rgba(255,255,255,.94)" stroke="${isActive?'#1f6f43':'#7d938a'}" stroke-width="${isActive?2:1.3}"/>
           <text x="${(bx+w/2).toFixed(1)}" y="${(by+14).toFixed(1)}" text-anchor="middle" font-size="11.5"
-            font-family="Tahoma" font-weight="700" fill="#12331f">${escapeHtml(txt1)}</text>
+            font-family="Vazirmatn,Tahoma,sans-serif" font-weight="700" fill="#12331f">${escapeHtml(txt1)}</text>
           <text x="${(bx+w/2).toFixed(1)}" y="${(by+27).toFixed(1)}" text-anchor="middle" font-size="10.5"
-            font-family="Tahoma" fill="#1f6f43" font-weight="700">${txt2}</text>
+            font-family="Vazirmatn,Tahoma,sans-serif" fill="#1f6f43" font-weight="700">${txt2}</text>
         </g>`;
       });
     }
@@ -7394,7 +7519,7 @@ const MP = (function(){
       scr.forEach((s,i)=>{
         out += `<circle cx="${s[0].toFixed(1)}" cy="${s[1].toFixed(1)}" r="11" fill="#fff" stroke="#b4761a" stroke-width="2.6"/>
           <text x="${s[0].toFixed(1)}" y="${(s[1]+4).toFixed(1)}" text-anchor="middle" font-size="11"
-            font-family="Tahoma" font-weight="700" fill="#8a5a12">${i+1}</text>`;
+            font-family="Vazirmatn,Tahoma,sans-serif" font-weight="700" fill="#8a5a12">${i+1}</text>`;
       });
     }
     if(MS.gps){
@@ -8561,7 +8686,7 @@ const MP = (function(){
 
   function drawFieldStat(){
     const pl = selPlot();
-    const st = document.getElementById(FTXT), ti = document.getElementById('mpFieldTitle');
+    const st = document.getElementById(FTXT);
     const fx = bestFix();
     let gpsTxt;
     if(!navigator.geolocation) gpsTxt = 'این مرورگر GPS ندارد';
@@ -8577,7 +8702,8 @@ const MP = (function(){
     }
     const btn = document.getElementById('mpFixBtn');
     if(btn) btn.classList.toggle('armed', !!(fx && fx.acc > 15));
-    if(ti) ti.textContent = FIELD.on ? (FIELD.auto ? 'حالت صحرا — ثبت خودکار روشن' : 'حالت صحرا — ثبت دستی') : 'حالت صحرا';
+    const fc = document.getElementById('mpFieldCount');
+    if(fc){ const n = pl ? (pl.points || []).length : 0; fc.textContent = fa(n) + ' رأس'; }
     if(st){
       if(pl){
         const n = (pl.points||[]).length;
@@ -8826,17 +8952,55 @@ const MP = (function(){
            get state(){ return MS; } };
 })();
 
+/* ═══════════ گزارش‌ها و خروجی‌ها (تب گزارش‌ها) ═══════════
+   همهٔ دکمه‌ها به همان توابعی می‌روند که در خود برنامه استفاده می‌شوند؛
+   گزارش ورد و چاپ دقیقاً همان خروجی همیشگی است. */
+function renderReports(){
+  const box = document.getElementById('repProjects'); if(!box) return;
+  const esc2 = esc;
+  const fa = n => Number(n).toLocaleString('fa-IR');
+  let html = '';
+  (state.projects || []).forEach(p => {
+    const plots = (p.plots || []);
+    let ha = 0;
+    plots.forEach(pl => { try { const a = ringArea(pl.points || []), hs = (pl.holes || []).filter(h => h && h.length >= 3).reduce((t, h) => t + ringArea(h), 0); ha += Math.max(0, a - hs); } catch (e) {} });
+    const nVisits = plots.reduce((t, pl) => t + ((pl.visits || []).length), 0) + ((p.visits || []).length);
+    html += '<div class="card rep-proj"><div class="rep-hd"><div><b>' + esc2(p.name || 'پروژه') + '</b><div class="rep-meta">' + fa(plots.length) + ' قطعه · ' + fa(ha / 10000) + ' هکتار · ' + fa(nVisits) + ' بازدید/گزارش</div></div></div>'
+      + '<div class="row">'
+      + '<button class="small" data-act="rep:projPrint" data-id="' + p.id + '">🖨 چاپ / PDF</button>'
+      + '<button class="small" data-act="rep:projGeo" data-id="' + p.id + '">⬇ GeoJSON</button>'
+      + '<button class="small" data-act="rep:projKml" data-id="' + p.id + '">⬇ KML</button>'
+      + '<button class="small" data-act="rep:projCsv" data-id="' + p.id + '">⬇ CSV</button>'
+      + '<button class="small" data-act="rep:projZip" data-id="' + p.id + '">⬇ GeoJSON تک‌تک قطعات</button>'
+      + '</div>'
+      + (plots.length ? '<div class="rep-plots">' + plots.map(pl =>
+          '<div class="rep-plot"><span><b>' + esc2(pl.name || 'قطعه') + '</b> <span class="rep-meta">· ' + ((pl.visits || []).length ? fa(pl.visits.length) + ' بازدید' : 'بدون بازدید') + '</span></span>'
+          + '<button class="small" data-act="visit:wordAll" data-id="' + pl.id + '">⬇ کارنامهٔ بازدیدها (ورد)</button></div>').join('')
+        + '</div>' : '')
+      + '</div>';
+  });
+  box.innerHTML = html || '<div class="empty">هنوز پروژه‌ای نساخته‌اید</div>';
+}
+
 /* ---------- سوییچ نما ---------- */
 function setView(v){
-  const isMap = v === 'map';
+  const isMap = v === 'map', isReports = v === 'reports';
   document.body.classList.toggle('map-mode', isMap);
-  document.getElementById('tabDoc').classList.toggle('active', !isMap);
-  document.getElementById('tabMap').classList.toggle('active', isMap);
+  document.body.classList.toggle('reports-mode', isReports);
+  document.getElementById('reportsView').classList.toggle('u-hidden', !isReports);
+  document.getElementById('docView').classList.toggle('u-hidden', isReports);
+  [['bnDoc','doc'],['bnMap','map'],['bnReports','reports']].forEach(function(pair){
+    var el = document.getElementById(pair[0]); if(!el) return;
+    var on = v === pair[1]; el.classList.toggle('active', on);
+    if(on) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current');
+  });
+  if(isReports){ renderReports(); return; }
   if(isMap){
     MP.relayout();
     MP.fillPlotSelect();
-    if(innerWidth <= 760 && !MP.__panelInit){
+    if(!MP.__panelInit){
       MP.__panelInit = 1;
+      /* پنل دانلود و ویرایش به‌طور پیش‌فرض بسته است (باز از «⋮ بیشتر → پنل دانلود») */
       const pn = document.getElementById('mpPanel');
       if(pn) pn.classList.add('hide');
     }
@@ -8872,6 +9036,14 @@ render();
     /* ── نمایش و ناوبری ── */
     'view:doc': el => setView('doc'),
     'view:map': el => setView('map'),
+    'view:reports': el => setView('reports'),
+    'tools:toggle': el => { const c = document.getElementById('toolsCard'); if(!c) return; c.open = !c.open; if(c.open){ c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+    /* خروجی این پروژه (روی پروژهٔ مشخص، با جابه‌جایی موقتِ پروژهٔ جاری) */
+    'rep:projPrint': el => { selectProject(el.dataset.id); printProject(); },
+    'rep:projGeo':   el => { selectProject(el.dataset.id); exportProjectGeoJson(); },
+    'rep:projKml':   el => { selectProject(el.dataset.id); exportProjectKml(); },
+    'rep:projCsv':   el => { selectProject(el.dataset.id); exportProjectCsv(); },
+    'rep:projZip':   el => { selectProject(el.dataset.id); exportProjectPlotsZip(); },
     'more:toggle': el => moreToggle(el),
 
     /* ── دادهٔ نمونه ── */

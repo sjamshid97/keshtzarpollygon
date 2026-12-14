@@ -38,6 +38,18 @@ KEYS = [
 BODY = '</head>\n<body>\n'
 TAIL = '</script>\n<script>\n\n</script>\n</body>\n</html>\n'
 
+# فونتِ وزیرمتن به صورت base64 داخل نسخهٔ نمایشی جا می‌گیرد تا «demo.html» تک‌فایلی و کاملاً آفلاین بماند
+FONT_FILES = ('Vazirmatn-Regular.woff2', 'Vazirmatn-Bold.woff2', 'Vazirmatn-ExtraBold.woff2')
+
+
+def inline_fonts(text: str) -> str:
+    import base64
+    for name in FONT_FILES:
+        data = (ROOT / 'fonts' / name).read_bytes()
+        uri = 'data:font/woff2;base64,' + base64.b64encode(data).decode('ascii')
+        text = text.replace(f"url('fonts/{name}')", f"url('{uri}')")
+    return text
+
 
 def build(index_text: str) -> str:
     out = index_text
@@ -50,6 +62,10 @@ def build(index_text: str) -> str:
         raise SystemExit('ساخت نمایشی متوقف شد: جای شروع <body> پیدا نشد.')
     if not out.endswith(TAIL):
         raise SystemExit('ساخت نمایشی متوقف شد: انتهای index.html شکل همیشگی را ندارد.')
+    out = inline_fonts(out)
+    for name in FONT_FILES:
+        if f"fonts/{name}" in out:
+            raise SystemExit(f'ساخت نمایشی متوقف شد: فونت {name} به‌صورت base64 جا نیفتاد.')
     seed = (TOOLS / 'demo' / 'seed.html').read_text(encoding='utf-8')
     bar = (TOOLS / 'demo' / 'bar.html').read_text(encoding='utf-8')
     out = out.replace(BODY, BODY + seed)

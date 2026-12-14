@@ -5,7 +5,7 @@ const st = await site(); const browser = await launch(); const S = suite('کاد
 const page = await open(browser, st);
 await act(page, 'data:demo'); await closeDialogs(page);
 const [a, b] = await page.evaluate(() => state.projects[0].plots.map(x => x.id));
-const kpi = () => page.$eval('#kpiVisit', e => ({ text: e.textContent, html: e.innerHTML }));
+const kpi = () => page.$eval('#kpiVisitHero', e => ({ text: e.textContent, html: e.innerHTML }));
 const toast = () => page.evaluate(() => { const el = document.getElementById('vToast'); if (!el) return null; const r = el.getBoundingClientRect(); return { on: el.classList.contains('on') && r.width > 0 && r.height > 0, text: el.textContent }; });
 const xmlOk = text => page.evaluate(t => { const d = new DOMParser().parseFromString(t, 'application/xml'); const e = d.querySelector('parsererror'); return e ? e.textContent.slice(0, 160) : true; }, text);
 const setVisitDate = (plotId, vid, date) => page.evaluate(([p, v, d]) => { vSet(p, v, 'f:date', d); render(); }, [plotId, vid, date]);
