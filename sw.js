@@ -2,7 +2,7 @@
    هدف: باز شدن برنامه بدون اینترنت. کاشی‌های نقشه در IndexedDB خود برنامه ذخیره می‌شوند.
    نام کش (CACHE) با هر نسخهٔ برنامه عوض می‌شود تا فایل‌های نسخهٔ قبلی کنار بروند. */
 const CACHE = 'seedcoord-v2.9.0';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './fonts/Vazirmatn-Regular.woff2', './fonts/Vazirmatn-Bold.woff2', './fonts/Vazirmatn-ExtraBold.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
