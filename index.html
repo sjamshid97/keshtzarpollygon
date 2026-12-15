@@ -955,6 +955,32 @@
   .vs-fold-b{padding:0 10px 10px}
   .vs-fold .badge{background:var(--surface-2,#eef3ee); border-radius:999px; font-size:11px; padding:1px 9px}
 
+  /* ── «گزارش ارزیابی اولیه»: ردیف‌های رتبه‌بندی، نوار امتیاز و نمونه‌ها (با همان زبان طراحی vs-*) ── */
+  .vs-rate{display:grid; grid-template-columns:minmax(0,1fr) auto minmax(120px,175px); gap:8px; align-items:center; padding:7px 0; border-bottom:1px dashed var(--line)}
+  .vs-rate:last-child{border-bottom:0}
+  .vs-rate-l{font-size:12.5px; line-height:1.7}
+  .vs-rate-l i{font-style:normal; color:var(--muted); margin-inline-end:4px; font-size:11px}
+  .vs-rate-c{flex-wrap:nowrap}
+  .vs-chip.mid.on{background:#b45309; border-color:#b45309; color:#fff}
+  .vs-chip.bad.on{background:#b00020; border-color:#b00020; color:#fff}
+  .vs-rate-r{min-height:36px; padding:6px 9px; border:1px solid var(--line); border-radius:9px; font-size:12px; font-family:inherit; background:var(--surface-2,#fff)}
+  @media (max-width:820px){ .vs-rate{grid-template-columns:1fr; row-gap:5px} .vs-rate-c{flex-wrap:wrap} }
+  .a-samp{display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px dashed var(--line); flex-wrap:wrap}
+  .a-samp:last-child{border-bottom:0}
+  .a-samp i{font-style:normal; color:var(--muted); min-width:1.4em}
+  .a-samp-t{flex:1 1 100%; min-width:0; font-size:12.5px; line-height:1.7; order:2}
+  .a-samp-t b{color:var(--green)}
+  @media (min-width:560px){ .a-samp-t{flex:1 1 auto; order:0} }
+  .vs-bands{display:flex; flex-direction:column; gap:6px; margin-top:9px}
+  .vs-band{display:flex; gap:10px; align-items:baseline; font-size:12px; border:1px solid var(--line); border-radius:9px; padding:8px 11px; color:var(--muted); background:var(--surface-2,#fff)}
+  .vs-band b{min-width:4.6em; white-space:nowrap}
+  .vs-band.on{border-color:var(--green); background:#eef6f0; color:var(--green); font-weight:700; box-shadow:0 0 0 1px var(--green) inset}
+  .a-score-row{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .a-score-row label{font-size:12.5px; font-weight:600}
+  .a-score-row input{width:110px; min-height:44px; text-align:center; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:6px 8px; font-family:inherit}
+  .a-status-grid{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  @media (max-width:640px){ .a-status-grid{grid-template-columns:1fr} }
+
   /* ── ۲٫۷٫۰: نوار افزودن قطعه ── */
   .addplotbar{display:flex; justify-content:center; margin:0 0 10px}
   .addplotbar .primary{min-width:240px; min-height:48px; font-size:14px}
@@ -1426,7 +1452,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.10.6';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -2081,6 +2107,7 @@ function render(){
   }
 
   blocks.push(generalCardHtml(p));
+  blocks.push(initialCardHtml(p));
 
   blocks.push('<div class="addplotbar"><button class="primary" data-act="plot:add">+ افزودن قطعه به این پروژه</button></div>');
   p.plots.forEach((pl, i)=>{ blocks.push(plotCardHtml(pl, i)); });
@@ -2175,11 +2202,21 @@ function projCardHtml(p, totalHa, completePlots){
 
 /* ── کارت «گزارش کلی پروژه»: همان برگهٔ بازدید قطعه، ولی برای کل پروژه ── */
 function generalCardHtml(p){
-  const n = Array.isArray(p.visits) ? p.visits.length : 0;
+  const n = (Array.isArray(p.visits) ? p.visits : []).filter(v => v && v.kind !== 'init').length;
   return `<div class="card" id="genCard">
       <h2>گزارش کلی پروژه <span class="badge">${n ? n.toLocaleString('fa-IR') + ' گزارش' : 'ثبت نشده'}</span></h2>
       <div class="hint">این گزارش برای کل پروژه است، نه یک قطعه. همان برگهٔ بازدید قطعه را دارد: می‌توانید خودتان پر کنید، یا با «📋 کپی از بازدید قطعه» اطلاعات بازدید یکی از قطعه‌ها را در آن بگذارید و بعد تغییر دهید.</div>
       ${visitsHtml(p)}
+    </div>`;
+}
+
+/* ── کارت «گزارش ارزیابی اولیه»: همان فرمت گزارش کلی، ولی جدای از آن؛ فقط برای گزارش اولیهٔ زمین ── */
+function initialCardHtml(p){
+  const n = (Array.isArray(p.visits) ? p.visits : []).filter(v => v && v.kind === 'init').length;
+  return `<div class="card" id="initCard">
+      <h2>گزارش ارزیابی اولیه <span class="badge">${n ? n.toLocaleString('fa-IR') + ' گزارش' : 'ثبت نشده'}</span></h2>
+      <div class="hint">فرم «ارزیابی تناسب زمین برای تولید بذر OP»: ارزیابی اولیهٔ یک زمین پیش از کشت. این گزارش از «گزارش کلی پروژه» کاملاً جداست و فقط برای گزارش اولیه کاربرد دارد. همان برگهٔ گزارش را دارد و خودتان پرش می‌کنید.</div>
+      ${visitsHtml(p, 'init')}
     </div>`;
 }
 
@@ -2870,9 +2907,18 @@ const V_WORDS = {
           sheet: 'برگهٔ بازدید', del: 'حذف بازدید', photos: 'عکس‌های بازدید' },
   gen:  { tag: 'گزارش', count: 'گزارش', list: 'گزارش‌های کلی', add: '+ گزارش کلی تازه', all: '⬇ کارنامهٔ گزارش‌های کلی',
           empty: 'برای این پروژه هنوز گزارش کلی ثبت نشده. با دکمهٔ «+ گزارش کلی تازه» شروع کنید.',
-          sheet: 'برگهٔ گزارش کلی', del: 'حذف گزارش', photos: 'عکس‌های گزارش' }
+          sheet: 'برگهٔ گزارش کلی', del: 'حذف گزارش', photos: 'عکس‌های گزارش', gen: 1 }
 };
-function vWords(h){ return vIsProj(h) ? V_WORDS.gen : V_WORDS.plot; }
+const A_WORDS = {
+  gen:  { tag: 'ارزیابی', count: 'ارزیابی', list: 'گزارش‌های ارزیابی اولیه', add: '+ ارزیابی اولیه تازه', all: '⬇ کارنامهٔ ارزیابی‌های اولیه',
+          empty: 'برای این پروژه هنوز گزارش ارزیابی اولیه ثبت نشده. با دکمهٔ «+ ارزیابی اولیه تازه» شروع کنید.',
+          sheet: 'برگهٔ ارزیابی اولیه', del: 'حذف گزارش ارزیابی اولیه', photos: '', gen: 1 }
+};
+function vWords(h, kind){
+  /* گزارش ارزیابی اولیه: فقط در پروژه معنا دارد و همیشه همان واژه‌ها را دارد */
+  if (kind === 'init') return A_WORDS.gen;
+  return vIsProj(h) ? V_WORDS.gen : V_WORDS.plot;
+}
 function vToday(){ try{ return new Date().toLocaleDateString('fa-IR'); }catch(e){ return ''; } }
 function vNow(){ try{ return new Date().toLocaleTimeString('fa-IR', { hour:'2-digit', minute:'2-digit' }); }catch(e){ return ''; } }
 function vFa(n){ return Number(n).toLocaleString('fa-IR'); }
@@ -3052,6 +3098,12 @@ function vSet(plotId, vid, key, val){
 
 /* ── رشتهٔ خلاصه و رنگ وضعیت ── */
 function vRowClass(v){
+  if (v && v.kind === 'init') {
+    const d = vGet(v, 'f:status');
+    if (d === 'نا مناسب برای تولید بذر OP') return 'v-bad';
+    if (d === 'مناسب مشروط به انجام اقدامات اصلاحی' || d === 'نیازمند بررسی تکمیلی و آزمایش') return 'v-warn';
+    return '';
+  }
   const d = vGet(v, 'f:verdict');
   if (d === 'رد') return 'v-bad';
   if (d === 'تأیید مشروط' || d === 'نیاز به بازدید مجدد') return 'v-warn';
@@ -3059,6 +3111,15 @@ function vRowClass(v){
 }
 function vRowSummary(v){
   const parts = [];
+  if (v && v.kind === 'init') {
+    const sc = vGet(v, 'f:score');
+    if (sc) parts.push('امتیاز ' + sc);
+    let rated = 0;
+    A_TABLES.forEach(t => { const row = (v.rates || {})[t.id] || []; rated += row.filter(Boolean).length; });
+    parts.push(vFa(rated) + ' شاخص بررسی شد');
+    const st = vGet(v, 'f:status'); if (st) parts.push(st);
+    return parts.join(' · ') || 'بدون جزئیات';
+  }
   const stage = vGet(v, 'f:stage'); if (stage) parts.push('مرحلهٔ ' + stage);
   const pests = (v.pests || []).filter(p => p && (p.name || p.sev));
   if (pests.length) {
@@ -3219,12 +3280,13 @@ function mediaFailLabel(path){
     mediaEachVisit((v, holder) => {
       if (label || v.id !== vid) return;
       const f = v.f || {};
+      const isInit = v && v.kind === 'init';
       let projName = '', holderName = '';
       (state.projects || []).forEach(p => {
         if (p.id === holder.id) projName = p.name || '';
         (p.plots || []).forEach(pl => { if (pl && pl.id === holder.id) { projName = p.name || ''; holderName = pl.name || ''; } });
       });
-      label = (holderName ? 'بازدید قطعهٔ «' + holderName + '»' : 'گزارش کلی «' + projName + '»') + (f.date ? ' — تاریخ ' + f.date : '');
+      label = (holderName ? 'بازدید قطعهٔ «' + holderName + '»' : (isInit ? 'گزارش ارزیابی اولیهٔ «' + projName + '»' : 'گزارش کلی «' + projName + '»')) + (f.date ? ' — تاریخ ' + f.date : '');
       if (projName && holderName) label += ' — پروژهٔ «' + projName + '»';
     });
     return label || 'مسیر ' + path;
@@ -3328,10 +3390,11 @@ async function mediaSync(){
 }
 
 /* ── قالب: بخش بازدیدها داخل کارت قطعه ── */
-function visitsHtml(pl){
+function visitsHtml(pl, kind){
   if (!pl) return '';
-  const W = vWords(pl);
-  const list = vList(pl);
+  const init = kind === 'init';                       /* گزارش ارزیابی اولیه: همان برگه با محتوای فرم ارزیابی */
+  const W = vWords(pl, kind);
+  const list = vList(pl).filter(v => init ? !!(v && v.kind === 'init') : !(v && v.kind === 'init'));
   const rows = list.map((v, i) => {
     const open = V_OPEN === v.id;
     return '<div class="vs-item ' + vRowClass(v) + (open ? ' open' : '') + '">'
@@ -3341,20 +3404,20 @@ function visitsHtml(pl){
       +   '<div class="vs-sub" data-rowsum="' + v.id + '">' + esc(vRowSummary(v)) + '</div>'
       + '</div>'
       + '<button class="small" data-act="visit:open" data-id="' + pl.id + '" data-vid="' + v.id + '">' + (open ? 'بستن' : 'باز کردن') + '</button>'
-      + '<button class="small" data-act="visit:word" data-id="' + pl.id + '" data-vid="' + v.id + '">⬇ ورد</button>'
+      + '<button class="small" data-act="' + (init ? 'initial:word' : 'visit:word') + '" data-id="' + pl.id + '" data-vid="' + v.id + '">⬇ ورد</button>'
       + '</div>';
   }).join('');
 
   const openVisit = V_OPEN ? list.find(v => v.id === V_OPEN) : null;
 
-  return '<div class="vs-bar' + (W === V_WORDS.gen ? ' vs-gen' : '') + '">'
+  return '<div class="vs-bar' + (W.gen ? ' vs-gen' : '') + '">'
     + '<h4>' + W.list + ' <span class="vs-count">' + (list.length ? vFa(list.length) + ' ' + W.count : 'ثبت نشده') + '</span></h4>'
     + '<span class="sp"></span>'
-    + '<button class="small" data-act="visit:wordAll" data-id="' + pl.id + '">' + W.all + '</button>'
-    + '<button class="small primary" data-act="visit:add" data-id="' + pl.id + '">' + W.add + '</button>'
+    + '<button class="small" data-act="' + (init ? 'initial:wordAll' : 'visit:wordAll') + '" data-id="' + pl.id + '">' + W.all + '</button>'
+    + '<button class="small primary" data-act="' + (init ? 'initial:add' : 'visit:add') + '" data-id="' + pl.id + '">' + W.add + '</button>'
     + '</div>'
     + '<div class="vs-list">' + (rows || '<div class="vs-empty">' + W.empty + '</div>') + '</div>'
-    + (openVisit ? visitEditorHtml(pl, openVisit) : '');
+    + (openVisit ? (init ? initialEditorHtml(pl, openVisit) : visitEditorHtml(pl, openVisit)) : '');
 }
 
 /* ── قالب یک فیلد ── */
@@ -3557,8 +3620,11 @@ function visitClose(){ V_OPEN = null; render(); }
 async function visitDel(plotId, vid){
   const pl = vPlot(plotId); if (!pl) return;
   const gen = vIsProj(pl);
-  if (!(await uiConfirm(gen ? 'این گزارش کلی و عکس‌هایش حذف شود؟' : 'این بازدید و عکس‌هایش حذف شود؟',
-      { danger:true, ok:'حذف کن', title: gen ? 'حذف گزارش کلی' : 'حذف بازدید' }))) return;
+  const v0 = vFind(plotId, vid);
+  const init = !!(v0 && v0.kind === 'init');
+  if (!(await uiConfirm(init ? 'این گزارش ارزیابی اولیه و امضاهایش حذف شود؟'
+      : gen ? 'این گزارش کلی و عکس‌هایش حذف شود؟' : 'این بازدید و عکس‌هایش حذف شود؟',
+      { danger:true, ok:'حذف کن', title: init ? 'حذف گزارش ارزیابی اولیه' : gen ? 'حذف گزارش کلی' : 'حذف بازدید' }))) return;
   const v = vFind(plotId, vid);
   if(v){ pl.visitGrave = (pl.visitGrave || []).filter(g=>g.id!==vid); pl.visitGrave.push({id:vid, rev:vRevision(v), anc:(v._anc||[]).slice()}); }
   for (const p of (v && v.photos) || []) { try{ await vIdbDel('photos', vPhotoKey(plotId, vid, p.id)); }catch(e){} }
@@ -3602,10 +3668,11 @@ async function visitDelRow(plotId, vid, list, i){
 async function visitSignClear(plotId, vid, who){
   const x = who === 'x';
   const v0 = vFind(plotId, vid); if (!v0) return;
+  const isInit = v0.kind === 'init';
   if (x) {
-    if (v0.sigExpert && !(await uiConfirm('امضای ثبت‌شدهٔ کارشناس فنی پاک شود؟',
+    if (v0.sigExpert && !(await uiConfirm(isInit ? 'امضای ثبت‌شدهٔ مدیر فنی پاک شود؟' : 'امضای ثبت‌شدهٔ کارشناس فنی پاک شود؟',
         { danger:true, ok:'پاک کن', title:'پاک‌کردن امضا' }))) return;
-  } else if (v0.sig && !(await uiConfirm(v0.sig.refused ? 'ثبتِ «امتناع از امضا» پاک شود؟' : 'امضای ثبت‌شده پاک شود؟',
+  } else if (v0.sig && !(await uiConfirm(v0.sig.refused ? 'ثبتِ «امتناع از امضا» پاک شود؟' : (isInit ? 'امضای ثبت‌شدهٔ کارشناس پاک شود؟' : 'امضای ثبت‌شده پاک شود؟'),
       { danger:true, ok:'پاک کن', title:'پاک‌کردن امضا' }))) return;
   const v = vFind(plotId, vid); if (!v) return;
   /* خط‌هایی که کشیده شده ولی هنوز ثبت نشده هم پاک می‌شود */
@@ -3638,6 +3705,253 @@ async function visitSignRefuse(plotId, vid){
   v.touch = Date.now(); save(); render();
 }
 
+/* ═══════════ «گزارش ارزیابی اولیه» — فرم ارزیابی تناسب زمین برای تولید بذر OP ═══════════
+   همان برگه و همان تجربهٔ «گزارش کلی پروژه»، ولی جدای از آن؛ فقط برای گزارش اولیهٔ زمین کاربرد دارد.
+   دو انتخاب عمدی:
+     ۱) رکوردها در همان p.visits پروژه نگه داشته می‌شوند ولی با kind='init' (متصلاً به خودِ پروژه)،
+        تا همگام‌سازی، پشتیبان کامل، حذف/بازیابی و هم‌گام‌سازیِ‌های سرورِ آزمایش‌شده دست‌نخورده کار کنند؛
+     ۲) محتوا و چیدمان از روی فایل Word منبع («فرم ارزیابی تناسب زمین برای تولید بذر OP») آمده است.
+   هر جا فهرست گزارش‌ها دیده یا خروجی گرفته می‌شود، دو نوع گزارش با فیلتر جدا می‌شوند. */
+const A_RATES = ['مطلوب', 'نیازمند بررسی', 'نامطلوب'];
+const A_RATE_CLASS = ['', 'mid', 'bad'];
+const A_TABLES = [
+  { id: 'prev', num: '۲', title: 'سابقه کشت و تناوب زراعی و آیزولاسیون', rows: [
+      'سابقه کشت محصول در فصل قبل',
+      'سابقه کشت محصولات هم‌گونه یا خویشاوندان',
+      'وجود بوته‌های خودور (Volunteer Plants)',
+      'رعایت تناوب زراعی مناسب',
+      'سابقه آلودگی به بیماری‌های خاک‌زاد',
+      'سابقه آلودگی به نماتدهای گیاهی',
+      'بازدید محیطی بررسی مزارع مجاور و امکان آیزولاسیون' ] },
+  { id: 'phys', num: '۳', title: 'ویژگی‌های فیزیکی خاک', rows: [
+      'بافت خاک متناسب با محصول',
+      'عمق مؤثر خاک',
+      'ساختمان و پایداری خاکدانه‌ها',
+      'وضعیت زهکشی و خروج آب اضافی',
+      'عدم وجود لایه سخت یا متراکم',
+      'عدم وجود ماندابی‌شدن',
+      'شیب و یکنواختی سطح زمین',
+      'عدم وجود فرسایش شدید خاک' ] },
+  { id: 'chem', num: '۴', title: 'ویژگی‌های شیمیایی خاک', rows: [
+      'pH', 'EC', 'مادهٔ آلی خاک (OM)', 'وضعیت نیتروژن', 'وضعیت فسفر قابل جذب',
+      'وضعیت پتاسیم قابل جذب', 'وضعیت کلسیم و منیزیم', 'وضعیت عناصر ریزمغذی' ] },
+  { id: 'health', num: '۵', title: 'بهداشت و سلامت زمین', rows: [
+      'وجود علف‌های هرز مشکل‌ساز',
+      'وجود علف‌های هرز هم‌گونه با محصول',
+      'وجود بقایای آلوده گیاهی',
+      'وضعیت بیماری‌های خاک‌زاد',
+      'وضعیت آلودگی نماتدی',
+      'وجود آلودگی شدید آفات خاک‌زری',
+      'امکان ضدعفونی یا اصلاح زمین در صورت نیاز' ] },
+  { id: 'water', num: '۶', title: 'وضعیت منابع آب و سیستم آبیاری', rows: [
+      'منبع تأمین آب',
+      'کفایت حجم آب در طول دوره کشت',
+      'کیفیت شیمیایی آب آبیاری',
+      'شوری آب',
+      'نسبت جذب سدیم (SAR)، در صورت نیاز',
+      'وضعیت سیستم انتقال و توزیع آب',
+      'یکنواختی توزیع آب',
+      'امکان مدیریت زه‌آب و آب اضافی' ] },
+];
+const A_SAMP = [
+  { type: 'خاک', params: 'بافت، pH، EC، مادهٔ آلی (OM)' },
+  { type: 'خاک', params: 'N، P، K و عناصر غذایی موردنیاز' },
+  { type: 'خاک', params: 'نماتد و عوامل بیماری‌زای خاک‌زاد، در صورت ریسک' },
+  { type: 'آب',  params: 'EC، pH و در صورت نیاز SAR و بی‌کربنات' },
+];
+const A_STATUS = [
+  'مناسب برای تولید بذر OP',
+  'مناسب مشروط به انجام اقدامات اصلاحی',
+  'نیازمند بررسی تکمیلی و آزمایش',
+  'نا مناسب برای تولید بذر OP',
+];
+const A_BANDS = [
+  { key: 'hi',  min: 85, range: '۸۵ تا ۱۰۰',  desc: 'مناسب برای تولید بذر (مطلوب)' },
+  { key: 'mid', min: 70, range: '۷۰ تا ۸۴',   desc: 'نسبتاً مناسب، مشروط به اصلاح محدودیت‌ها (نیازمند بررسی)' },
+  { key: 'low', min: 50, range: '۵۰ تا ۶۹',   desc: 'دارای محدودیت جدی؛ نیازمند بررسی و اصلاح' },
+  { key: 'no',  min: 0,  range: 'کمتر از ۵۰', desc: 'نامناسب برای تولید بذر' },
+];
+function aNum(v){ const n = parseFloat(latinDigits(v)); return isFinite(n) ? Math.max(0, Math.min(100, n)) : null; }
+function aBand(v){ const n = aNum(v); if (n == null) return null; return A_BANDS.find(b => n >= b.min) || A_BANDS[A_BANDS.length - 1]; }
+function aRating(v, tId, i){ const row = v && v.rates && v.rates[tId]; return (row && row[i]) || ''; }
+function aRecoOf(v, tId, i){ const row = v && v.recos && v.recos[tId]; return (row && row[i]) || ''; }
+function aSampOf(v, i){ const s = Array.isArray(v && v.samps) ? v.samps[i] : null; return s || { done: false, need: false }; }
+
+/* ── ایجاد گزارش ارزیابی اولیه (فقط برای پروژه؛ نه برای قطعه) ── */
+function vScrollToInitSheet(){
+  const el = document.querySelector('#initCard .vs-editor'); if (!el) return;
+  const head = document.querySelector('header.top');
+  const off = (head ? head.getBoundingClientRect().height : 0) + 12;
+  try { window.scrollBy({ top: el.getBoundingClientRect().top - off, behavior: 'smooth' }); } catch(e) {}
+}
+function initialAdd(plotId){
+  const pl = vPlot(plotId); if (!pl || !vIsProj(pl)) return;
+  const p = pl;
+  const totalHa = (p.plots || []).reduce((a, x) => a + netAreaM2(x), 0) / 10000;
+  let gps = '';
+  try {
+    const all = [];
+    (p.plots || []).forEach(x => { (x.points || []).forEach(pt => all.push(pt)); plotHoles(x).forEach(h => (h || []).forEach(pt => all.push(pt))); });
+    if (all.length) { const c = centroid(all); gps = (+c[0]).toFixed(6) + ', ' + (+c[1]).toFixed(6); }
+  } catch(e) {}
+  const v = { id: uid(), kind: 'init',
+    f: { date: vToday(), producer: p.farmerName || '', farm: (p.region || p.province || ''), crop: p.crop || '', variety: '',
+         areaHa: totalHa > 0 ? faFixed(totalHa, 2) : '', code: '', gps: gps, inspector: '', notes7: '',
+         score: '', status: '', limit1: '', limit2: '', limit3: '', actions: '', deadline: '' },
+    rates: {}, recos: {}, samps: A_SAMP.map(() => ({ done: false, need: false })),
+    pests: [], samples: [], recs: [], photos: [], sig: null, sigExpert: null,
+    made: Date.now(), touch: Date.now() };
+  p.visits = Array.isArray(p.visits) ? p.visits : [];
+  p.visits.push(v);
+  V_OPEN = v.id;
+  save(); render();
+  setTimeout(vScrollToInitSheet, 60);
+}
+
+/* ── تغییرها: رتبهٔ یک شاخص، توصیهٔ همان ردیف، وضعیت نمونه، امتیاز کل ── */
+function aRate(el){
+  const d = el.dataset; const v = vFind(d.id, d.vid); if (!v || v.kind !== 'init') return;
+  vMark(v);
+  v.rates = v.rates || {};
+  const row = Array.isArray(v.rates[d.t]) ? v.rates[d.t] : (v.rates[d.t] = []);
+  const i = +d.i;
+  row[i] = row[i] === d.v ? '' : d.v;               /* دوباره زدن = برداشتن رتبه */
+  v.touch = Date.now(); save();
+  const box = el.closest('.vs-rate-c');
+  if (box) box.querySelectorAll('.vs-chip').forEach(c => c.classList.toggle('on', c.dataset.v === row[i]));
+  vRefreshRow(d.id, d.vid);
+}
+function aReco(el){
+  const d = el.dataset; const v = vFind(d.id, d.vid); if (!v || v.kind !== 'init') return;
+  vMark(v);
+  v.recos = v.recos || {};
+  const row = Array.isArray(v.recos[d.t]) ? v.recos[d.t] : (v.recos[d.t] = []);
+  row[+d.i] = el.value;
+  v.touch = Date.now(); save();
+}
+function aSamp(el){
+  const d = el.dataset; const v = vFind(d.id, d.vid); if (!v || v.kind !== 'init') return;
+  vMark(v);
+  v.samps = Array.isArray(v.samps) ? v.samps : A_SAMP.map(() => ({ done: false, need: false }));
+  const i = +d.i, s = v.samps[i] = v.samps[i] || { done: false, need: false };
+  if (d.k === 'done') { s.done = !s.done; if (s.done) s.need = false; }
+  else { s.need = !s.need; if (s.need) s.done = false; }
+  v.touch = Date.now(); save(); render();
+}
+function aScore(el){
+  const d = el.dataset; const v = vFind(d.id, d.vid); if (!v || v.kind !== 'init') return;
+  vMark(v);
+  v.f = v.f || {}; v.f.score = el.value;
+  v.touch = Date.now(); save();
+  const band = aBand(el.value);
+  document.querySelectorAll('.vs-band').forEach(x => x.classList.toggle('on', !!band && x.dataset.band === band.key));
+  vRefreshRow(d.id, d.vid);
+}
+
+/* ── برگهٔ کامل ارزیابی اولیه (همان ساختار برگهٔ گزارش کلی) ── */
+function initialEditorHtml(pl, v){
+  const W = vWords(pl, 'init');
+  const d = v.f || {};
+  const A = attr => ' data-id="' + pl.id + '" data-vid="' + v.id + '"' + attr;
+  const fIn = (k, label, ph, full) =>
+    '<div class="vs-f' + (full ? ' vs-full' : '') + '"><span>' + esc(label) + '</span>'
+    + '<input type="text" data-input="visit:field"' + A('') + ' data-k="f:' + k + '" value="' + escAttr(vGet(v, 'f:' + k)) + '" placeholder="' + escAttr(ph || '') + '"></div>';
+  const sec1 = '<div class="vs-sec"><div class="vs-st">۱ — مشخصات زمین و بازدید</div><div class="vs-grid">'
+    + fIn('producer', 'نام تولیدکننده / بهره‌بردار', 'مثلاً محمد رضایی')
+    + fIn('farm', 'نام مزرعه / منطقه', 'مثلاً مزرعهٔ شمالی / ورامین')
+    + fIn('crop', 'نام محصول', 'مثلاً آفتابگردان')
+    + fIn('variety', 'رقم موردنظر', 'مثلاً چمران')
+    + fIn('areaHa', 'مساحت زمین (هکتار)', 'مثلاً ۱۲٫۵')
+    + fIn('code', 'شمارهٔ قطعه / کد زمین', 'مثلاً ۰۳')
+    + fIn('gps', 'مختصات جغرافیایی GPS', 'مثلاً 35.70123, 51.40210', true)
+    + fIn('date', 'تاریخ بازدید', '۱۴۰۵/۰۴/۰۵')
+    + fIn('inspector', 'نام کارشناس ارزیاب', 'نام و نام خانوادگی')
+    + '</div></div>';
+  const tablesHtml = A_TABLES.map(t =>
+    '<div class="vs-sec"><div class="vs-st">' + t.num + ' — ' + esc(t.title) + '</div>'
+    + t.rows.map((label, i) => {
+        const cur = aRating(v, t.id, i), reco = aRecoOf(v, t.id, i);
+        return '<div class="vs-rate">'
+          + '<span class="vs-rate-l"><i>' + vFa(i + 1) + '.</i> ' + esc(label) + '</span>'
+          + '<div class="vs-chips vs-rate-c">'
+          + A_RATES.map((r, j) => '<button type="button" class="vs-chip ' + A_RATE_CLASS[j] + (cur === r ? ' on' : '') + '"'
+              + ' data-act="a:rate"' + A('') + ' data-t="' + t.id + '" data-i="' + i + '" data-v="' + escAttr(r) + '">' + esc(r) + '</button>').join('')
+          + '</div>'
+          + '<input class="vs-rate-r" type="text" data-input="a:reco"' + A('') + ' data-t="' + t.id + '" data-i="' + i + '" value="' + escAttr(reco) + '" placeholder="توصیه‌ها">'
+          + '</div>';
+      }).join('')
+    + '</div>').join('');
+  const band = aBand(d.score);
+  const sec9 = '<div class="vs-sec"><div class="vs-st">۹ — جمع‌بندی ارزیابی زمین</div>'
+    + '<div class="a-score-row"><label for="aScore_' + v.id + '">امتیاز کل ارزیابی (۰ تا ۱۰۰)</label>'
+    + '<input id="aScore_' + v.id + '" type="text" inputmode="numeric" class="u-ltr" data-input="a:score"' + A('') + ' value="' + escAttr(d.score || '') + '" placeholder="۰ تا ۱۰۰"></div>'
+    + '<div class="vs-bands">'
+    + A_BANDS.map(b => '<div class="vs-band' + (band && band.key === b.key ? ' on' : '') + '" data-band="' + b.key + '"><b>' + esc(b.range) + '</b><span>' + esc(b.desc) + '</span></div>').join('')
+    + '</div><div class="hint">عدد را بنویسید؛ ردیفِ هم‌خوان با امتیاز خودکار پررنگ می‌شود. تفسیر طبق فرم رسمی: ۸۵–۱۰۰ مناسب، ۷۰–۸۴ نسبتاً مناسب (با اصلاح محدودیت‌ها)، ۵۰–۶۹ محدودیت جدی، کمتر از ۵۰ نامناسب.</div></div>';
+  const sampsHtml = A_SAMP.map((s, i) => {
+    const cur = aSampOf(v, i);
+    return '<div class="a-samp"><i>' + vFa(i + 1) + '.</i>'
+      + '<div class="a-samp-t"><b>' + esc(s.type) + '</b> — ' + esc(s.params) + '</div>'
+      + '<span class="sp"></span>'
+      + '<button type="button" class="vs-chip' + (cur.done ? ' on' : '') + '" data-act="a:samp"' + A('') + ' data-i="' + i + '" data-k="done">انجام شد</button>'
+      + '<button type="button" class="vs-chip mid' + (cur.need ? ' on' : '') + '" data-act="a:samp"' + A('') + ' data-i="' + i + '" data-k="need">نیازمند انجام</button>'
+      + '</div>';
+  }).join('');
+  const sec8 = '<div class="vs-sec"><div class="vs-st">۸ — نمونه‌برداری و آزمایش‌های موردنیاز</div>' + sampsHtml + '</div>';
+  const sec7 = '<div class="vs-sec"><div class="vs-st">۷ — موقعیت جغرافیایی و شرایط محیط</div>'
+    + '<div class="vs-f vs-full"><textarea data-input="visit:field"' + A('') + ' data-k="f:notes7" placeholder="مسیر دسترسی، نوع جاده، فاصله تا جاده، موانع، نکته‌های محیط زمین…">' + esc(d.notes7 || '') + '</textarea></div></div>';
+  const statusHtml = '<div class="vs-chips a-status-grid">'
+    + A_STATUS.map((s, j) => '<button type="button" class="vs-chip ' + (j === 0 ? '' : j === 3 ? 'bad' : 'mid') + (d.status === s ? ' on' : '') + '"'
+        + ' data-act="visit:pick"' + A('') + ' data-k="f:status" data-v="' + escAttr(s) + '">' + esc(s) + '</button>').join('')
+    + '</div>';
+  const limIn = i =>
+    '<div class="vs-f"><span>' + vFa(i) + '.</span>'
+    + '<input type="text" data-input="visit:field"' + A('') + ' data-k="f:limit' + i + '" value="' + escAttr(vGet(v, 'f:limit' + i)) + '" placeholder="محدودیت شناسایی‌شده"></div>';
+  const sec10 = '<div class="vs-sec"><div class="vs-st">۱۰ — نتیجهٔ نهایی و نظر کارشناس</div>'
+    + '<div class="vs-f vs-full"><span>وضعیت زمین</span>' + statusHtml + '</div>'
+    + '<div class="vs-f vs-full"><span>مهم‌ترین محدودیت‌های شناسایی‌شده</span><div class="vs-grid one">' + limIn(1) + limIn(2) + limIn(3) + '</div></div>'
+    + '<div class="vs-f vs-full"><span>اقدامات اصلاحی و توصیه‌های کارشناسی</span>'
+    + '<textarea data-input="visit:field"' + A('') + ' data-k="f:actions" placeholder="اقدام‌های اصلاحی و توصیه‌های لازم…">' + esc(d.actions || '') + '</textarea></div>'
+    + '<div class="vs-f"><span>مهلت انجام اقدامات اصلاحی</span>'
+    + '<input type="text" data-input="visit:field"' + A('') + ' data-k="f:deadline" value="' + escAttr(vGet(v, 'f:deadline')) + '" placeholder="مثلاً دو هفته / تا ۱۴۰۵/۱۲/۲۰"></div>'
+    + '</div>';
+  /* امضاها: کارشناس (امضای اصلی) و مدیر فنی (تأیید) — همان تصویرها که با سرور همگام می‌شوند */
+  const sigBlock = (who, title, cvAttr) => {
+    const isX = who === 'x';
+    const sigObj = isX ? v.sigExpert : v.sig;
+    if (sigObj) {
+      const key = isX ? escAttr(vSigKey(v.id, 'x', sigObj)) : v.id;
+      return '<div class="vs-sig"><img data-sig="' + key + '" alt="' + escAttr(title) + '">'
+        + '<div class="vs-sigmeta">' + esc(sigObj.name || '') + ' · ' + esc(sigObj.at || '') + '</div></div>';
+    }
+    return '<div class="vs-sig"><canvas ' + cvAttr + '="' + v.id + '"></canvas></div>'
+      + '<div class="vs-sigmeta">' + (isX ? 'مدیر فنی' : 'کارشناس') + ' با انگشت امضا کند، بعد «ثبت امضا» را بزنید.</div>';
+  };
+  const syncNote = (v.sig || v.sigExpert) ? '<div class="vs-warn">امضاها با «سرور ابری» میان دستگاه‌ها همگام می‌شوند؛ در حالت آفلاین روی همین دستگاه می‌مانند و پس از اتصال همگام می‌شوند.</div>' : '';
+  const sigFBlock = '<div class="vs-sec"><div class="vs-st">امضای کارشناس</div>' + sigBlock('f', 'امضای کارشناس', 'data-sigcv')
+    + '<div class="vs-foot">'
+    +   '<button class="small primary" data-act="visit:sign"' + A('') + '>ثبت امضا</button>'
+    +   '<button class="small" data-act="visit:signClear"' + A('') + '>پاک کردن امضا</button>'
+    + '</div></div>';
+  const sigXBlock = '<div class="vs-sec"><div class="vs-st">تأیید مدیر فنی</div>' + sigBlock('x', 'امضای مدیر فنی', 'data-sigcvx')
+    + '<div class="vs-foot">'
+    +   '<button class="small primary" data-act="visit:signX"' + A('') + '>ثبت امضا</button>'
+    +   '<button class="small" data-act="visit:signXClear"' + A('') + '>پاک کردن امضا</button>'
+    + '</div></div>';
+  return '<div class="vs-editor">'
+    + '<div class="vs-eh"><b>' + esc(W.sheet) + ' — ' + esc(vGet(v, 'f:date') || vToday()) + '</b><span class="sp"></span>'
+    +   '<button class="small" data-act="initial:word"' + A('') + '>⬇ فایل ورد</button>'
+    +   '<button class="small" data-act="visit:close">بستن</button>'
+    + '</div>'
+    + '<div class="vs-eb">'
+    + sec1 + tablesHtml + sec7 + sec8 + sec9 + sec10 + syncNote + sigFBlock + sigXBlock
+    + '<div class="vs-savehint">تغییرات هنگام تایپ خودکار ذخیره می‌شوند؛ این دکمه ذخیره را قطعی می‌کند و پنل را می‌بندد.</div>'
+    + '<div class="vs-actions">'
+    +   '<button class="primary vs-save" data-act="visit:saveClose">✓ ذخیره و بستن</button>'
+    +   '<button class="small danger vs-del" data-act="visit:del"' + A('') + '>' + esc(W.del) + '</button>'
+    + '</div>'
+    + '</div></div>';
+}
 /* ═══════════ گزارش کلی پروژه: کپی از بازدید قطعه ═══════════
    گزارش کلی را می‌شود دستی پر کرد، یا اطلاعات بازدید یکی از قطعه‌های همین پروژه را در آن گذاشت.
    قاعده‌ها: چیزی از بازدید قطعه کم یا عوض نمی‌شود؛ امضا هرگز کپی نمی‌شود؛ عکس فقط اضافه می‌شود. */
@@ -3904,16 +4218,18 @@ async function visitSign(plotId, vid, who){
   catch(e) { return uiAlert('ثبت امضا انجام نشد: این دستگاه اجازهٔ نگه‌داشتن تصویر را نمی‌دهد.'); }
   vSigUrlDrop(key);
   const v0 = vFind(plotId, vid); if (!v0) return drop();
-  /* نام پیشنهادی: برای کشاورز، نامی که در مشخصات پروژه نوشته شده؛ برای کارشناس، خانهٔ «بازدیدکننده» */
-  const def = String(x ? (vGet(v0, 'f:inspector') || '') : ((activeProject() || {}).farmerName || '')).trim();
-  const typed = await uiPrompt(x ? 'نام کارشناس فنی:' : 'نام امضاکننده:', def, { title: x ? 'ثبت امضای کارشناس فنی' : 'ثبت امضا', ok:'ثبت' });
+  const isInit = v0.kind === 'init';
+  /* نام پیشنهادی: برای کشاورز، نامی که در مشخصات پروژه نوشته شده؛ برای کارشناس، خانهٔ «بازدیدکننده»؛
+     برای گزارش ارزیابی اولیه: کارشناس ← «نام کارشناس ارزیاب» و مدیر فنی ← بدون مقدار پیش‌فرض */
+  const def = String(x ? (isInit ? '' : (vGet(v0, 'f:inspector') || '')) : (isInit ? (vGet(v0, 'f:inspector') || '') : ((activeProject() || {}).farmerName || ''))).trim();
+  const typed = await uiPrompt(isInit ? (x ? 'نام مدیر فنی:' : 'نام کارشناس:') : (x ? 'نام کارشناس فنی:' : 'نام امضاکننده:'), def, { title: isInit ? (x ? 'ثبت امضای مدیر فنی' : 'ثبت امضای کارشناس') : (x ? 'ثبت امضای کارشناس فنی' : 'ثبت امضا'), ok:'ثبت' });
   const v = vFind(plotId, vid); if (!v) return drop();
   const name = String(typed == null ? '' : typed).trim() || def;
   vMark(v);
-  if (x) v.sigExpert = { name: name || 'کارشناس فنی', at: vToday(), id: sid };
-  else v.sig = { name: name || 'کشاورز', at: vToday(), refused: false };
+  if (x) v.sigExpert = { name: name || (isInit ? 'مدیر فنی' : 'کارشناس فنی'), at: vToday(), id: sid };
+  else v.sig = { name: name || (isInit ? 'کارشناس' : 'کشاورز'), at: vToday(), refused: false };
   v.touch = Date.now(); save(); render();
-  vToast(x ? 'امضای کارشناس فنی ثبت شد' : 'امضا ثبت شد');
+  vToast(isInit ? (x ? 'امضای مدیر فنی ثبت شد' : 'امضای کارشناس ثبت شد') : (x ? 'امضای کارشناس فنی ثبت شد' : 'امضا ثبت شد'));
 }
 /* ── عکس: گرفتن، فشرده‌کردن، ذخیره ── */
 let V_FILE_INPUT = null;
@@ -4525,7 +4841,7 @@ async function visitWord(plotId, vid){
 async function visitWordAll(plotId){
   const pl = vPlot(plotId); if (!pl) return;
   const gen = vIsProj(pl);                                /* کارنامهٔ گزارش‌های کلی پروژه */
-  const list = vList(pl);
+  const list = vList(pl).filter(v => v && v.kind !== 'init');   /* فقط گزارش‌های کلی/بازدیدها؛ ارزیابی‌های اولیه کارنامهٔ خودشان را دارند */
   if (!list.length) return uiAlert(gen ? 'این پروژه هنوز گزارش کلی ندارد.' : 'این قطعه هنوز بازدیدی ندارد.');
   const pr = activeProject() || {};
   vToast('در حال ساخت کارنامه…');
@@ -4564,6 +4880,196 @@ async function visitWordAll(plotId){
   vDownloadBlob(gen
     ? 'کارنامه-کلی_' + sanitize(pr.crop || '') + '_' + sanitize(pr.farmerName || pr.name || '') + '.docx'
     : 'کارنامه_' + sanitize(pl.code || String(pl.id).slice(0,4)) + '_' + sanitize(pr.crop || '') + '_' + sanitize(pr.farmerName || pr.name || '') + '.docx', blob);
+  vToast('کارنامه ساخته شد');
+}
+
+/* ── یک گزارش ارزیابی اولیه → فایل ورد (با همان قالب گزارش کلی) ── */
+async function initialWord(plotId, vid){
+  const pl = vPlot(plotId), v = vFind(plotId, vid);
+  if (!pl || !v) return uiAlert('گزارش ارزیابی اولیه پیدا نشد.');
+  const pr = activeProject() || {};
+  const revision = vRevision(v), projectId = pr.id;
+  const d = v.f || {};
+  const sigBlobOf = async key => {
+    try {
+      const blob = await vIdbGet('sigs', key);
+      if (!(blob instanceof Blob)) return null;
+      const size = await vImgSize(blob), bytes = await vBlobBytes(blob);
+      return Object.assign({ bytes }, size);
+    } catch(e) { return null; }
+  };
+  const sigF = v.sig ? await sigBlobOf(v.id) : null;                          /* امضای کارشناس */
+  const xKey = v.sigExpert ? vSigKey(v.id, 'x', v.sigExpert) : null;
+  const sigX = xKey ? await sigBlobOf(xKey) : null;                            /* امضای مدیر فنی */
+  if ((v.sig && !sigF) || (v.sigExpert && !sigX)) {
+    const problems = [];
+    if (v.sig && !sigF) problems.push('تصویر امضای کارشناس');
+    if (v.sigExpert && !sigX) problems.push('تصویر امضای مدیر فنی');
+    const message = problems.join(' و ') + ' روی این دستگاه موجود نیست یا خوانده نمی‌شود.\n'
+      + 'این تصاویر در فایل Word نخواهند بود. برای گزارش کامل، از دستگاه دارای تصاویر خروجی بگیرید یا پشتیبان کامل را ادغام کنید.\n\n'
+      + 'آیا گزارش ناقص ساخته شود؟';
+    if (!(await uiConfirm(message, { title:'هشدار تصاویر گزارش', ok:'ساخت گزارش ناقص' }))) return;
+  }
+  if (!activeProject() || activeProject().id !== projectId || vFind(plotId, vid) !== v || vRevision(v) !== revision) {
+    return uiAlert('گزارش هنگام آماده‌سازی تغییر کرد؛ لطفاً دوباره «⬇ ورد» را بزنید.', { title:'گزارش ارزیابی اولیه' });
+  }
+  vToast('در حال ساخت فایل ورد…');
+
+  const media = [];     /* {rid, name, bytes} */
+  let ridN = 10;
+  const blocks = [];
+
+  blocks.push(vP('شرکت زرین دانه کشتزار', { align:'center', size:20, color:'555F5A', after:20 }));
+  blocks.push(vP('گزارش ارزیابی اولیهٔ زمین', { align:'center', size:34, b:true, color:'1F6F43', after:20 }));
+  blocks.push(vP('فرم ارزیابی تناسب زمین برای تولید بذر OP', { align:'center', size:22, color:'1F6F43', after:60 }));
+  blocks.push(vP(String(pr.name || '') + ' · ' + String(pr.crop || '') + ' · ' + String(pr.region || pr.province || ''),
+    { align:'center', size:22, after:120 }));
+
+  /* ۱ — مشخصات زمین و بازدید (ورودی‌های فرم، ردیف‌به‌ردیف مثل سند اصلی) */
+  blocks.push(vP('۱ — مشخصات زمین و بازدید', V_HEAD));
+  blocks.push(vTbl([
+    ['نام تولیدکننده / بهره‌بردار', d.producer || pr.farmerName || '—', 'تاریخ بازدید', d.date || '—'],
+    ['نام مزرعه / منطقه', d.farm || '—', 'نام محصول', d.crop || pr.crop || '—'],
+    ['رقم موردنظر', d.variety || '—', 'مساحت زمین (هکتار)', d.areaHa || '—'],
+    ['شمارهٔ قطعه / کد زمین', d.code || '—', 'نام کارشناس ارزیاب', d.inspector || '—'],
+  ], [3.6, 5.4, 3.4, 5.0], { labelCols: [0, 2] }));
+  blocks.push(vTbl([['مختصات جغرافیایی GPS', d.gps || '—']], [3.6, 14.2], { labelCols: [0] }));
+
+  /* ۲ تا ۶ — جدول‌های ارزیابی: همان ستون‌های فرم (ردیف | شاخص ارزیابی | مطلوب | نیازمند بررسی | نامطلوب | توصیه‌ها) */
+  A_TABLES.forEach(t => {
+    blocks.push(vP(t.num + ' — ' + t.title, V_HEAD));
+    const check = r => '<w:p><w:pPr><w:bidi/><w:spacing w:after="0"/><w:jc w:val="center"/></w:pPr>'
+      + '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:b/><w:bCs/>'
+      + '<w:color w:val="' + (r === 'مطلوب' ? '1F6F43' : r === 'نامطلوب' ? 'B00020' : 'B45309') + '"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:rtl/></w:rPr>'
+      + '<w:t>✓</w:t></w:r></w:p>';
+    const rows = [['ردیف', 'شاخص ارزیابی', 'مطلوب', 'نیازمند بررسی', 'نامطلوب', 'توصیه‌ها']];
+    t.rows.forEach((label, i) => {
+      const cur = aRating(v, t.id, i), reco = aRecoOf(v, t.id, i);
+      rows.push([vFa2(i + 1), label,
+        cur === A_RATES[0] ? check(A_RATES[0]) : '',
+        cur === A_RATES[1] ? check(A_RATES[1]) : '',
+        cur === A_RATES[2] ? check(A_RATES[2]) : '',
+        reco || '—']);
+    });
+    blocks.push(vTbl(rows, [1.1, 5.5, 2.1, 2.7, 2.1, 4.0], { head: true, labelCols: [0, 1] }));
+  });
+
+  /* ۷ — موقعیت جغرافیایی و شرایط محیط (متن آزاد) */
+  blocks.push(vP('۷ — موقعیت جغرافیایی و شرایط محیط', V_HEAD));
+  blocks.push(vP(d.notes7 || '—', { size: V_TBL_SIZE, after: 80 }));
+
+  /* ۸ — نمونه‌برداری و آزمایش‌های موردنیاز */
+  blocks.push(vP('۸ — نمونه‌برداری و آزمایش‌های موردنیاز', V_HEAD));
+  const sRows = [['ردیف', 'نوع نمونه', 'پارامترهای مورد بررسی', 'انجام شد', 'نیازمند انجام']];
+  A_SAMP.forEach((s, i) => { const c = aSampOf(v, i);
+    sRows.push([vFa2(i + 1), s.type, s.params, c.done ? '✓' : '☐', c.need ? '✓' : '☐']); });
+  blocks.push(vTbl(sRows, [1.1, 2.2, 9.0, 2.6, 2.6], { head: true, labelCols: [0, 1] }));
+
+  /* ۹ — جمع‌بندی ارزیابی زمین: تفسیر امتیاز طبق فرم + امتیاز ثبت‌شده */
+  blocks.push(vP('۹ — جمع‌بندی ارزیابی زمین', V_HEAD));
+  blocks.push(vP('تفسیر پیشنهادی امتیاز:', { size: V_TBL_SIZE, b: true, after: 30 }));
+  A_BANDS.forEach(b => blocks.push(vP('• ' + b.range + ':  ' + b.desc, { size: V_TBL_SIZE, after: 30 })));
+  const band = aBand(d.score);
+  const scoreFa = d.score && aNum(d.score) != null ? aNum(d.score).toLocaleString('fa-IR') : null;
+  blocks.push(vP('امتیاز کل ارزیابی: ' + (scoreFa ? (scoreFa + ' از ۱۰۰' + (band ? ' — ' + band.desc : '')) : 'ثبت نشده'),
+    { size: V_TBL_SIZE, b: true, color: band ? '1F6F43' : '555F5A', after: 80 }));
+
+  /* ۱۰ — نتیجهٔ نهایی و نظر کارشناس */
+  blocks.push(vP('۱۰ — نتیجهٔ نهایی و نظر کارشناس', V_HEAD));
+  blocks.push(vP('وضعیت زمین:', { size: V_TBL_SIZE, b: true, after: 30 }));
+  A_STATUS.forEach(s => {
+    const on = d.status === s;
+    blocks.push(vP((on ? '☑ ' : '☐ ') + s, { size: V_TBL_SIZE, b: on, color: on ? '1F6F43' : null, after: 30 }));
+  });
+  const limits = [d.limit1, d.limit2, d.limit3].map(x => String(x || '').trim()).filter(Boolean);
+  blocks.push(vP('مهم‌ترین محدودیت‌های شناسایی‌شده:', { size: V_TBL_SIZE, b: true, after: 20, before: 60 }));
+  if (limits.length) limits.forEach((t, i) => blocks.push(vP(vFa2(i + 1) + '.  ' + t, { size: V_TBL_SIZE, after: 30 })));
+  else blocks.push(vP('—', { size: V_TBL_SIZE, after: 30 }));
+  blocks.push(vP('اقدامات اصلاحی و توصیه‌های کارشناسی:', { size: V_TBL_SIZE, b: true, after: 20, before: 40 }));
+  blocks.push(vP(d.actions || '—', { size: V_TBL_SIZE, after: 40 }));
+  blocks.push(vP('مهلت انجام اقدامات اصلاحی: ' + (d.deadline || '—'), { size: V_TBL_SIZE, after: 40 }));
+
+  /* ۱۱ — امضاها: کارشناس و مدیر فنی؛ نام هر نفر و امضایش روبه‌روی هم */
+  blocks.push(vP('۱۱ — امضاها', V_HEAD));
+  const sigCell = (image, name, docId) => {
+    const rid = 'rId' + (ridN++);
+    media.push({ rid, name, bytes: image.bytes });
+    const k = Math.min(5.2 * V_EMU_CM / image.w, 2.4 * V_EMU_CM / image.h);
+    return vImg(rid, docId, name, Math.max(1, Math.round(image.w * k)), Math.max(1, Math.round(image.h * k)));
+  };
+  const absent = () => vP('تصویر امضا در این دستگاه نیست', { size: V_TBL_SIZE, after: 0, align: 'center', color: 'AA0000' });
+  const inspName = String(vGet(v, 'f:inspector') || '').trim();
+  let sigAbsentNote = false;
+  const mkRow = (role, name, hasSig, img, at, file, docId) => {
+    if (hasSig) {
+      if (!img) sigAbsentNote = true;
+      return [role, name || '—', img ? sigCell(img, file, docId) : absent(), at || '—'];
+    }
+    return [role, name || '—', '', '—'];
+  };
+  const expertName = (v.sig && v.sig.name && v.sig.name !== 'کارشناس') ? v.sig.name : inspName;
+  const managerName = v.sigExpert ? (v.sigExpert.name || 'مدیر فنی') : '';
+  const rowF = mkRow('کارشناس', expertName, !!v.sig, sigF, v.sig && v.sig.at, 'signature.png', 990);
+  const rowM = mkRow('مدیر فنی', managerName, !!v.sigExpert, sigX, v.sigExpert && v.sigExpert.at, 'signature-manager.png', 991);
+  blocks.push(vTbl([['سمت', 'نام و نام خانوادگی', 'امضا', 'تاریخ امضا'], rowF, rowM],
+    [3.4, 5.2, 6.2, 3.2], { head: true, labelCols: [0], minRowCm: 1.8 }));
+  if (sigAbsentNote) blocks.push(vP('تصویر امضا در این دستگاه موجود نیست؛ گزارش کامل را از دستگاه اصلی بگیرید.', { size: 18, color: 'AA0000' }));
+
+  blocks.push(vP('', { after: 100 }));
+  blocks.push(vP('طراحی و توسعه: سجاد جمشیدپور', { size: 16, align: 'center', color: '8A948F' }));
+
+  const rels = V_STYLES_REL + V_OFIS_REL + media.map(m => '<Relationship Id="' + m.rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + m.name + '"/>').join('');
+  const shell = vDocShell(blocks.join(''), rels);
+  const files = [
+    { name: '[Content_Types].xml', data: shell.CT },
+    { name: '_rels/.rels', data: shell.RELS },
+    { name: 'word/document.xml', data: shell.doc },
+    { name: 'word/styles.xml', data: shell.STYLES },
+    { name: 'word/_rels/document.xml.rels',
+      data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + rels + '</Relationships>' },
+    ...media.map(m => ({ name: 'word/media/' + m.name, data: m.bytes })),
+  ];
+  const blob = vZip(files);
+  const fname = 'گزارش-ارزیابی-اولیه_' + sanitize(d.date || stamp()) + '_' + sanitize(d.crop || pr.crop || '') + '_' + sanitize(pr.farmerName || pr.name || '') + '.docx';
+  vDownloadBlob(fname, blob);
+  vToast('فایل ورد ساخته شد (' + (Math.round(blob.size / 1024)).toLocaleString('fa-IR') + ' کیلوبایت)');
+}
+
+/* ── کارنامهٔ همهٔ ارزیابی‌های اولیهٔ یک پروژه ── */
+async function initialWordAll(plotId){
+  const pl = vPlot(plotId); if (!pl) return;
+  const list = vList(pl).filter(v => v && v.kind === 'init');
+  if (!list.length) return uiAlert('این پروژه هنوز گزارش ارزیابی اولیه ندارد.');
+  const pr = activeProject() || {};
+  vToast('در حال ساخت کارنامه…');
+  const blocks = [];
+  blocks.push(vP('شرکت زرین دانه کشتزار', { align:'center', size:20, color:'555F5A', after:20 }));
+  blocks.push(vP('کارنامهٔ گزارش‌های ارزیابی اولیه', { align:'center', size:34, b:true, color:'1F6F43', after:60 }));
+  blocks.push(vP(String(pr.name || '') + ' · ' + String(pr.crop || '') + ' · ' + (pr.farmerName || '—'), { align:'center', size:22, after:120 }));
+  blocks.push(vP('اطلاعات پروژه', V_HEAD));
+  blocks.push(vTbl([['نوع قرارداد', pr.contractType || '—', 'ثبت در سامانه نظارت', vOfisCell(pr.ofisStatus)]],
+    [3.6, 5.2, 3.4, 5.6], { labelCols:[0,2] }));
+  const rows = [['#', 'تاریخ', 'کارشناس', 'امتیاز', 'وضعیت زمین', 'محدودیت‌های اصلی']];
+  list.forEach((v, i) => { const d = v.f || {};
+    const lim = [d.limit1, d.limit2, d.limit3].map(x => String(x || '').trim()).filter(Boolean).join('، ');
+    rows.push([vFa2(i + 1), d.date || '—', d.inspector || (v.sig && v.sig.name) || '—', d.score || '—', d.status || '—', lim || '—']);
+  });
+  blocks.push(vP('گزارش‌های ارزیابی اولیه', V_HEAD));
+  blocks.push(vTbl(rows, [1.0, 2.3, 3.2, 1.8, 4.7, 4.5], { head: true }));
+  blocks.push(vP('', { after: 120 }));
+  blocks.push(vP('طراحی و توسعه: سجاد جمشیدپور', { size: 16, align: 'center', color: '8A948F' }));
+  const shell = vDocShell(blocks.join(''), V_STYLES_REL + V_OFIS_REL);
+  const blob = vZip([
+    { name: '[Content_Types].xml', data: shell.CT },
+    { name: '_rels/.rels', data: shell.RELS },
+    { name: 'word/document.xml', data: shell.doc },
+    { name: 'word/styles.xml', data: shell.STYLES },
+    { name: 'word/_rels/document.xml.rels',
+      data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + V_STYLES_REL + V_OFIS_REL + '</Relationships>' },
+  ]);
+  vDownloadBlob('کارنامه-ارزیابی-اولیه_' + sanitize(pr.crop || '') + '_' + sanitize(pr.farmerName || pr.name || '') + '.docx', blob);
   vToast('کارنامه ساخته شد');
 }
 
@@ -4792,13 +5298,17 @@ function plotIdElsewhere(plotId, proj){
 }
 /* آنچه با حذفِ قطعه یا پروژه از بین می‌رود، برای پیامِ تأیید */
 function delLossText(plots, proj){
-  let visits = 0, reports = 0, photos = 0;
+  let visits = 0, reports = 0, inits = 0, photos = 0;
   const cnt = list=>{ list.forEach(v=>{ if(v && Array.isArray(v.photos)) photos += v.photos.length; }); return list.length; };
   (plots||[]).forEach(pl=>{ if(pl && Array.isArray(pl.visits)) visits += cnt(pl.visits); });
-  if(proj && Array.isArray(proj.visits)) reports = cnt(proj.visits);
+  if(proj && Array.isArray(proj.visits)){
+    inits = cnt(proj.visits.filter(v => v && v.kind === 'init'));
+    reports = cnt(proj.visits.filter(v => !v || v.kind !== 'init'));
+  }
   const parts = [];
   if(visits) parts.push(faSync(visits) + ' بازدید');
   if(reports) parts.push(faSync(reports) + ' گزارش کلی');
+  if(inits) parts.push(faSync(inits) + ' گزارش ارزیابی اولیه');
   if(photos) parts.push(faSync(photos) + ' عکس');
   return parts.length ? '\n\nبا این حذف، ' + parts.join(' و ') + ' هم پاک می‌شود.' : '';
 }
@@ -5573,8 +6083,9 @@ async function gsRestoreVisit(){
    وقتی کاربر خودش دکمه را بزند، برنامه می‌پرسد کدام نسخه بماند. تا آن‌وقت هیچ‌چیز جایگزین نمی‌شود. */
 function vsWhere(c){
   const v = c.x || c.v || {}, f = v.f || {};
+  const isInit = v && v.kind === 'init';
   const when = (f.date ? ' — تاریخ ' + f.date : '') + (f.time ? '، ساعت ' + f.time : '');
-  return (c.gen ? 'گزارش کلی پروژهٔ «' + ((c.lp && c.lp.name) || '—') + '»'
+  return (c.gen ? (isInit ? 'گزارش ارزیابی اولیهٔ پروژهٔ «' : 'گزارش کلی پروژهٔ «') + ((c.lp && c.lp.name) || '—') + '»'
                 : 'بازدید قطعهٔ «' + ((c.holder && c.holder.name) || '—') + '» از پروژهٔ «' + ((c.lp && c.lp.name) || '—') + '»') + when;
 }
 function vsConfLine(c){
@@ -5589,7 +6100,16 @@ function vsFacts(v){
 }
 function vsDiff(x, v){
   const out = [], fx = x.f || {}, fv = v.f || {};
-  V_SCHEMA.forEach(sec => sec.fields.forEach(f => { if((fx[f.k] || '') !== (fv[f.k] || '')) out.push(f.l); }));
+  if ((x && x.kind) === 'init' || (v && v.kind) === 'init') {
+    /* گزارش ارزیابی اولیه: برچسب‌های همان فرم، نه برچسب‌های برگهٔ بازدید */
+    const A_LBL = { date:'تاریخ بازدید', producer:'نام تولیدکننده / بهره‌بردار', farm:'نام مزرعه / منطقه', crop:'نام محصول', variety:'رقم موردنظر', areaHa:'مساحت زمین (هکتار)', code:'شمارهٔ قطعه / کد زمین', gps:'مختصات جغرافیایی GPS', inspector:'نام کارشناس ارزیاب', notes7:'موقعیت جغرافیایی و شرایط محیط', score:'امتیاز کل ارزیابی', status:'وضعیت زمین', limit1:'محدودیت ۱', limit2:'محدودیت ۲', limit3:'محدودیت ۳', actions:'اقدامات اصلاحی', deadline:'مهلت انجام اقدامات اصلاحی' };
+    Object.keys(A_LBL).forEach(k => { if ((fx[k] || '') !== (fv[k] || '')) out.push(A_LBL[k]); });
+    const sameInit = (p, q) => JSON.stringify(p || []) === JSON.stringify(q || []);
+    if (!sameInit(x.rates, v.rates) || !sameInit(x.recos, v.recos)) out.push('جدول‌های ارزیابی');
+    if (!sameInit(x.samps, v.samps)) out.push('نمونه‌برداری');
+  } else {
+    V_SCHEMA.forEach(sec => sec.fields.forEach(f => { if((fx[f.k] || '') !== (fv[f.k] || '')) out.push(f.l); }));
+  }
   const same = (p, q) => JSON.stringify(p || []) === JSON.stringify(q || []);
   if(!same(x.pests, v.pests)) out.push('آفت‌ها، بیماری‌ها و علف‌های هرز');
   if(!same(x.samples, v.samples)) out.push('نمونهٔ ارسالی');
@@ -6674,7 +7194,7 @@ async function restoreBackupAsk(data, fileName){
 }
 /* list = پروژه‌های داخل فایل ؛ focusId = پروژه‌ای که بعد از کار نشان داده شود (اختیاری) */
 function restoreAdd(list, focusId){
-  const st = { projects:0, plots:0, visits:0, reports:0, had:0, lost:0 };
+  const st = { projects:0, plots:0, visits:0, reports:0, inits:0, had:0, lost:0 };
   if(!state.grave) state.grave = { projects:[], plots:[] };
   if(!Array.isArray(state.projects)) state.projects = [];
   const now = Date.now();
@@ -6683,14 +7203,16 @@ function restoreAdd(list, focusId){
   /* چیزی که از پشتیبان برمی‌گردد دیگر «حذف‌شده» نیست */
   const unmark = (kind, id)=>{ state.grave[kind] = (state.grave[kind]||[]).filter(g=>g && g.id !== id); };
   const nVisits = h=>(Array.isArray(h.visits) ? h.visits.length : 0);
+  const nInit = h=>(Array.isArray(h && h.visits) ? h.visits.filter(v=>v && v.kind==='init').length : 0);
   /* فقط بازدیدهایی که این‌جا نیستند اضافه می‌شوند؛ بازدیدی که قبلاً عمداً حذف شده برنمی‌گردد */
   const addVisits = (local, from)=>{
     const have = new Set((Array.isArray(local.visits) ? local.visits : []).map(v=>v && v.id));
     const fresh = (Array.isArray(from.visits) ? from.visits : []).filter(v=>v && v.id && !have.has(v.id));
     if(!fresh.length) return 0;
-    const before = nVisits(local);
+    const before = nVisits(local), beforeInit = nInit(local);
     mergeVisits(local, { visits: fresh, visitGrave: [] }, false);
     const added = nVisits(local) - before;
+    st.inits += nInit(local) - beforeInit;
     st.lost += fresh.length - added;
     return added;
   };
@@ -6708,7 +7230,7 @@ function restoreAdd(list, focusId){
       unmark('projects', fp.id); fp.updatedAt = now;
       fp.plots.forEach(pl=>{ unmark('plots', pl.id); pl.updatedAt = now; owner[pl.id] = fp; st.visits += nVisits(pl); });
       state.projects.push(fp);
-      st.projects++; st.plots += fp.plots.length; st.reports += nVisits(fp);
+      st.projects++; st.plots += fp.plots.length; st.reports += nVisits(fp) - nInit(fp); st.inits += nInit(fp);
       return;
     }
     let added = 0;
@@ -6725,7 +7247,7 @@ function restoreAdd(list, focusId){
       const n = lpl ? addVisits(lpl, fpl) : 0;
       st.visits += n; added += n;
     });
-    const r = addVisits(lp, fp); st.reports += r; added += r;
+    const iBefore = st.inits; const r = addVisits(lp, fp); st.reports += r - (st.inits - iBefore); added += r;
     if(!added) st.had++;
   });
   if(focusId && state.projects.some(p=>p.id === focusId)) state.activeId = focusId;
@@ -6738,6 +7260,7 @@ function restoreAdd(list, focusId){
   if(st.plots) parts.push('قطعهٔ تازه: ' + faSync(st.plots));
   if(st.visits) parts.push('بازدید تازه: ' + faSync(st.visits));
   if(st.reports) parts.push('گزارش کلی تازه: ' + faSync(st.reports));
+  if(st.inits) parts.push('گزارش ارزیابی اولیهٔ تازه: ' + faSync(st.inits));
   let msg = parts.length ? 'بازیابی انجام شد.\n• ' + parts.join('\n• ')
                          : 'هر چه در این فایل بود از قبل در برنامه هست؛ چیزی اضافه نشد و پروژه‌ای دوتا نشد.';
   if(parts.length && st.had) msg += '\n\n' + faSync(st.had) + ' پروژهٔ دیگرِ این فایل از قبل در برنامه بود و دست نخورد.';
@@ -9283,6 +9806,13 @@ render();
     'rep:plotWord': el => { selectProject(el.dataset.proj); visitWordAll(el.dataset.id); },
     'visit:copyFrom': el => visitCopyFrom(el.dataset.id, el.dataset.vid),
 
+    /* ── گزارش ارزیابی اولیه (همان تجربهٔ گزارش کلی، ولی جدا) ── */
+    'initial:add': el => initialAdd(el.dataset.id),
+    'initial:word': el => initialWord(el.dataset.id, el.dataset.vid),
+    'initial:wordAll': el => initialWordAll(el.dataset.id),
+    'a:rate': el => aRate(el),
+    'a:samp': el => aSamp(el),
+
     /* ── نقشهٔ آفلاین ── */
     'om:copyCmd': el => copyCmd(),
     'om:embed': el => document.getElementById('omCmd').value = document.getElementById('omCmd').value + ' --embed',
@@ -9299,6 +9829,8 @@ render();
     'om:radius': el => setOfflineOpt('radius', el.value),
     'proj:search': () => { try{ applyProjFilter(); }catch(e){} },
     'visit:field': el => vSet(el.dataset.id, el.dataset.vid, el.dataset.k, el.value),
+    'a:reco': el => aReco(el),
+    'a:score': el => aScore(el),
   };
 
   /* ── رویداد «تغییر مقدار» (onchange) ── */
