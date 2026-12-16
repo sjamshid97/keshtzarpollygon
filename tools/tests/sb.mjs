@@ -28,6 +28,9 @@ export async function fakeSupabase() {
       if (p.startsWith('/rest/v1/rpc/')) return send(r, 200, {});
       if (p === '/rest/v1/seed_heartbeat') return send(r, 200, []);
       if (p === '/auth/v1/health') return send(r, 200, { ok: true });
+      if (p === '/auth/v1/token') { const gt = u.searchParams.get('grant_type') || '';
+        if (gt === 'refresh_token') return send(r, 200, { access_token: 'fake.user.jwt', refresh_token: 'fake-refresh-2', token_type: 'bearer', expires_in: 3600, user: { id: 'user-fixed-id', email: 't@example.com', user_metadata: { full_name: 'کاربر تست' } } });
+        return send(r, 400, { error: 'unsupported_grant_type' }); }
       /* ── Storage (باکت seed-media) ── */
       if (p.startsWith('/storage/v1/object/')) {
         const rest = p.slice('/storage/v1/object/'.length);

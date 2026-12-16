@@ -1458,7 +1458,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_demo_v1';
-const APP_VERSION = '2.11.2';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.3';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1516,7 +1516,7 @@ function stampUpdated(){
   });
 }
 function save(suppressCloud){
-  try{ queueMicrotask(()=>{ try{ abQueue(); }catch(e){} if(!suppressCloud) try{ gsQueue(); }catch(e){} }); }catch(e){}
+  try{ queueMicrotask(()=>{ try{ abQueue(); }catch(e){} if(!suppressCloud){ try{ gsQueue(); }catch(e){} try{ mediaQueue(); }catch(e){} } }); }catch(e){}
   if(AB.on) { /* نسخهٔ خودکار */ }
   if(!storageOK) return;
   try{
@@ -4652,12 +4652,43 @@ function vBlobBytes(blob){
   });
 }
 
+/* پیش از ساخت گزارش ورد: آنچه در سرور هست ولی هنوز دانلود نشده، همین‌جا گرفته می‌شود (بدونِ عوض‌کردنِ منطقِ همگام‌سازی) */
+async function mediaEnsureJobs(jobs){
+  if (GS.prov !== 'supabase' || !gsReady()) return 0;
+  let got = 0;
+  for (const j of jobs){
+    try {
+      const local = await vIdbGet(j.store, j.key);
+      if (local instanceof Blob) continue;
+      const r = await mediaRetry(() => mediaDownload(j.path));
+      if (r.ok && r.value) { try { await vIdbPut(j.store, j.key, r.value); } catch (e) {} got++; try { dbgLog('media_pull_onreport', j.path); } catch (e) {} }
+    } catch (e) {}
+  }
+  return got;
+}
+/* ── صفِ همگام‌سازیِ خودکارِ رسانه ──
+   پس از هر ذخیره (ثبت بازدید/گزارش کلی/ارزیابی، یا افزودن/حذف عکس و امضا) چند ثانیه بعد یک همگام‌سازیِ
+   رسانه اجرا می‌شود — لازم نیست اول متن ارسال شود و به موفقیتش ربط ندارد.
+   فقط وقتی سرور تنظیم شده و وارد حساب هستیم (باکت سرور فقط به حساب‌های واردشده اجازه می‌دهد). */
+let MEDIA_TIMER = null;
+function mediaQueue(){
+  if (GS.prov !== 'supabase' || !gsReady()) return;
+  try { authEnsureFresh(); } catch (e) {}
+  if (!authOn()) return;
+  clearTimeout(MEDIA_TIMER);
+  MEDIA_TIMER = setTimeout(() => {
+    if (MEDIA_BUSY || GS.busy || GS.pulling) { mediaQueue(); return; }
+    authEnsureFresh().catch(() => {}).then(() => mediaSync().catch(() => {}));
+  }, 2000);
+}
 /* ── یک بازدید → فایل ورد ── */
 async function visitWord(plotId, vid){
   const pl = vPlot(plotId), v = vFind(plotId, vid);
   if (!pl || !v) return uiAlert('بازدید پیدا نشد.');
   const pr = activeProject() || {};
   const revision = vRevision(v), projectId = pr.id;
+  /* اگر بخشی از رسانه‌ها هنوز از سرور نیامده‌اند، همین‌جا تلاش می‌شود */
+  try { await mediaEnsureJobs(mediaJobs(v, pl)); } catch (e) {}
   const photoCache = new Map(); let sigCache = null, sigXCache = null, missingPhotos = 0, missingSig = false, missingSigX = false;
   // عکس‌ها و تصویر امضا فقط محلی‌اند؛ یک بار خوانده می‌شوند تا هشدار و فایل همخوان باشند.
   for(const photo of (v.photos || [])){
@@ -4940,6 +4971,8 @@ async function initialWord(plotId, vid){
   const pr = activeProject() || {};
   const revision = vRevision(v), projectId = pr.id;
   const d = v.f || {};
+  /* اگر تصویر امضا هنوز از سرور نیامده، همین‌جا تلاش می‌شود */
+  try { await mediaEnsureJobs(mediaJobs(v, pl)); } catch (e) {}
   const sigBlobOf = async key => {
     try {
       const blob = await vIdbGet('sigs', key);
@@ -5696,7 +5729,7 @@ const GS_LOCAL = 'seed_cloud_demo_v2';
 try{
   const o = JSON.parse(localStorage.getItem(GS_LOCAL) || localStorage.getItem('seed_gdrive_demo_v1') || '{}');
   GS.prov = 'supabase';   /* فقط Supabase پشتیبانی می‌شود؛ روش‌های قدیمی حذف شدند */
-  GS.url = o.url || ''; GS.token = o.token || ''; GS.key = o.key || '';
+  GS.url = gsNormUrl(o.url || ''); GS.token = gsNormToken(o.token || ''); GS.key = gsNormKey(o.key || '');
   GS.auto = !!o.auto; GS.lastPush = o.lastPush || 0; GS.lastPull = o.lastPull || 0;
 }catch(e){}
 const PROVIDERS = {
@@ -5744,6 +5777,38 @@ async function authEnsureFresh(){
     authSave();
     return true;
   }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} return false; }
+}
+/* پیش از هر تماس با سرور: نشِط اگر قابل تمدید است تمدید شود؛ اگر سرور آن را باطل اعلام کرده (۴xx) پاک می‌شود
+   تا کاربر پیام درست ببیند؛ خطای شبکه/۵xx جلوِ کار را نمی‌گیرد. */
+async function authPreflight(){
+  if(!AUTH.refresh) return true;                       /* مسیر ناشناس (بدون حساب) — همان رفتار قبلی */
+  if(AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;
+  const base = sbBase(); if(!base || !GS.token) return false;
+  let r = null;
+  try{
+    r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
+      headers:{ apikey: GS.token, 'Content-Type':'application/json' },
+      body: JSON.stringify({ refresh_token: AUTH.refresh }) });
+  }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} return true; }
+  if(!r.ok){
+    try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){}
+    if(r.status >= 400 && r.status < 500){
+      try{ authClear(); authRender(); render(); }catch(e){}
+      try{ gsRender('⚠ نشست حساب شما باطل شده — دوباره وارد حساب شوید (داده‌ها روی این دستگاه محفوظ است).'); }catch(e){}
+      return false;
+    }
+    return true;
+  }
+  try{
+    const j = await r.json();
+    AUTH.token = j.access_token || AUTH.token;
+    AUTH.refresh = j.refresh_token || AUTH.refresh;
+    AUTH.exp = Date.now() + ((j.expires_in || 3600) * 1000);
+    const u = j.user || null;
+    if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
+    authSave();
+  }catch(e){}
+  return true;
 }
 async function authSignIn(email, pass){
   const base = sbBase();
@@ -5960,7 +6025,9 @@ function gsHumanErr(e){
   const m = String((e && e.message) || e || '');
   if(/Failed to fetch|NetworkError|Load failed/i.test(m))
     return 'به سرور وصل نشد — اینترنت را بررسی کنید و آدرس باید با https:// شروع شود و بدون / آخر باشد.';
-  if (/HTTP 401/.test(m))  return 'کلید پذیرفته نشد (401) — کلید anon را کامل و بدون فاصله بچسبانید.';
+  if (/HTTP 401/.test(m))  return authOn()
+    ? 'نشست حساب شما پذیرفته نشد (401) — خروج کنید و دوباره وارد حساب شوید.'
+    : 'کلید پذیرفته نشد (401) — «anon key» را کامل و بدون فاصله بچسبانید (کلید sb_publishable هم بدون ورود به حساب کار می‌کند).';
   if (/HTTP 403/.test(m))  return 'دسترسی رد شد (403) — سیاست‌های جدول یا کلید را بررسی کنید.';
   if (/HTTP 404/.test(m))  return 'آدرس یا جدول پیدا نشد (404) — آدرس پروژه را بررسی کنید و SQL راه‌اندازی را یک‌بار اجرا کنید.';
   if (/HTTP 5/.test(m))    return 'خطای سمت سرور — چند دقیقه بعد دوباره امتحان کنید.';
@@ -5969,9 +6036,14 @@ function gsHumanErr(e){
 }
 function sbBase(){ return gsNormUrl(GS.url); }
 function sbHeaders(extra){
-  /* ۲٫۸٫۰: اگر وارد حساب هستیم، توکن کاربر می‌رود؛ وگرنه کلید عمومی پروژه (برای گذار مرحله‌ای) */
-  const useUser = authOn();
-  const h = { apikey: GS.token, Authorization: 'Bearer ' + (useUser ? AUTH.token : GS.token), 'Content-Type': 'application/json' };
+  /* اگر وارد حساب هستیم، توکن کاربر می‌رود؛ وگرنه کلید عمومی پروژه.
+     Bearer فقط وقتی معتبر است که JWT باشد. کلید جدید «sb_publishable_…» opasque است؛
+     PostgREST آن را در Bearer رد می‌کند (۴۰۱)؛ در آن حالت فقط «apikey» می‌رود. */
+  const useUser = authOn() && AUTH.token;
+  const tok = GS.token || '';
+  const bearer = useUser ? AUTH.token : (tok.indexOf('eyJ') === 0 ? tok : '');
+  const h = { apikey: tok, 'Content-Type': 'application/json' };
+  if (bearer) h.Authorization = 'Bearer ' + bearer;
   return extra ? Object.assign(h, extra) : h;
 }
 async function sbErr(r){
@@ -6349,7 +6421,7 @@ async function gsPull(manual){
   if(!gsReady()){ if(manual) uiAlert('اول آدرس سرویس و کدِ همگام‌سازی را وارد کنید.'); return; }
   if(GS.pulling) return;
   if(GS.busy){ if(manual) gsRender('ارسال در حال انجام است؛ چند لحظهٔ دیگر دوباره بزنید.'); return; }
-  try{ await authEnsureFresh(); }catch(e){}
+  if(!(await authPreflight())) return;
   GS.pulling = true;
   if(manual) gsRender('در حال دریافت…');
   let waiting = false;
@@ -6385,7 +6457,7 @@ async function gsPush(manual){
   if(!gsReady()){ if(manual) uiAlert('اول آدرس سرویس و کدِ همگام‌سازی را وارد کنید.'); return; }
   if(GS.busy) return;
   if(GS.pulling){ if(manual) gsRender('دریافت در حال انجام است؛ چند لحظهٔ دیگر دوباره بزنید.'); else gsQueue(); return; }
-  try{ await authEnsureFresh(); }catch(e){}
+  if(!(await authPreflight())) return;
   GS.busy = true;
   let editedWhileSending = false, waiting = false;
   try{
@@ -6556,11 +6628,11 @@ function gsQueue(){
   const wait = GS.conf ? Math.max(5000, 120000 - (Date.now() - (GS.conf.at || 0))) : 5000;
   GS.timer = setTimeout(()=>gsPush(false), wait);
 }
-window.addEventListener('online', ()=>{ if(GS.auto && gsReady() && GS.pending) setTimeout(()=>gsPush(false), 1500); });
+window.addEventListener('online', ()=>{ if(GS.auto && gsReady() && GS.pending) setTimeout(()=>gsPush(false), 1500); setTimeout(()=>{ try{ mediaQueue(); }catch(e){} }, 1800); });
 // هر بار باز شدن برنامه: یک دریافت خودکار
 window.addEventListener('load', ()=>{ setTimeout(()=>{
   if(GS.auto && gsReady()){ gsPull(false); }
-  if(GS.prov === 'supabase' && gsReady()){ gsBeatBoost(); }
+  if(GS.prov === 'supabase' && gsReady()){ gsBeatBoost(); setTimeout(()=>{ try{ mediaQueue(); }catch(e){} }, 1500); }
   gsRender(); gsRenderBeat();
 }, 2500); });
 
