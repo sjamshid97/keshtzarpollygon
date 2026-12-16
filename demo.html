@@ -871,6 +871,9 @@
            border:1px dashed #c9d8ce; border-radius:9px; padding:8px 10px; margin-bottom:12px;
            font-size:11.5px; color:var(--muted); line-height:1.8}
   .vs-copy span{flex:1 1 180px}
+  /* زیرتیترهای داخل «توصیه‌های فنی» */
+  .vs-sub{font-size:11.5px; font-weight:700; color:#1f6f43; margin:8px 2px 4px; padding-top:6px; border-top:1px dashed var(--line,#dfe7e1)}
+  .vs-sub:first-of-type{border-top:0; padding-top:0; margin-top:2px}
   /* پنجرهٔ «کپی از بازدید قطعه» */
   .vc-dlg .dlg-b{white-space:normal}
   .vc-dlg .dlg-b label.vc-l{font-size:12px; color:var(--muted); margin:2px 0 3px}
@@ -1455,7 +1458,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_demo_v1';
-const APP_VERSION = '2.11.1';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.2';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1485,7 +1488,7 @@ function sigProject(p){ return JSON.stringify([p.name,p.crop,p.year,p.owner,p.pr
 function visitsSig(pl){
   const vs = (pl && pl.visits) || [];
   if(!vs.length) return '0';
-  const s = JSON.stringify(vs.map(v => ({ id:v.id, f:v.f, p:v.pests, s:v.samples, r:v.recs, n:(v.photos||[]).length, g:v.sig, x:v.sigExpert })));
+  const s = JSON.stringify(vs.map(v => ({ id:v.id, f:v.f, p:v.pests, s:v.samples, r:v.recs, n2:v.nrecs, n:(v.photos||[]).length, g:v.sig, x:v.sigExpert })));
   let h = 2166136261;
   for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return vs.length + ':' + (h >>> 0).toString(16);
@@ -2824,13 +2827,10 @@ const V_SCHEMA = [
     { k: 'prePlantIrrigation', l: 'آبیاری پیش از کاشت (روش، تاریخ)', t: 'text' },
     { k: 'irrigation', l: 'آبیاری (روش، نوبت، کفایت)', t: 'text' },
     { k: 'nutrition', l: 'تغذیه و کود (نوع، مقدار، تاریخ)', t: 'text' },
-    { k: 'nutriDis', l: 'اختلالات تغذیه‌ای', t: 'area', full: 1 },
-    { k: 'nutriDisReco', l: 'توصیهٔ اختلالات تغذیه‌ای', t: 'area', full: 1 },
-    { k: 'salinity', l: 'شوری آب و خاک', t: 'area', full: 1 },
-    { k: 'salinityReco', l: 'توصیهٔ شوری آب و خاک', t: 'area', full: 1 },
-    { k: 'spray', l: 'سمپاشی (سم، دوز، تاریخ)', t: 'text' },
+    { k: 'spray', l: 'سابقهٔ سمپاشی (سم، دوز، تاریخ)', t: 'text' },
     { k: 'herbicide', l: 'سابقهٔ علف‌کش', t: 'text' },
-    { k: 'weeding', l: 'وجین و حذف بوتهٔ خارج از رقم', t: 'text' },
+    { k: 'weeding', l: 'سابقهٔ وجین و حذف بوته‌های خارج از رقم', t: 'text' },
+    { k: 'fertHist', l: 'سابقهٔ کودی و تغذیه‌ای', t: 'text' },
     { k: 'harvest', l: 'برداشت و زمان پیش‌بینی‌شده', t: 'text' },
   ]},
   { id: 'end', title: 'جمع‌بندی و نتیجه بازدید', fields: [
@@ -2859,8 +2859,13 @@ const V_RECS    = [{ k: 'cat', l: 'دسته', t: 'sel', o: V_CAT },
                    { k: 'text', l: 'متن توصیه', t: 'text', full: 1 },
                    { k: 'due', l: 'مهلت', t: 'text' },
                    { k: 'done', l: 'اجرا در بازدید بعد', t: 'sel', o: V_DONE }];
+/* توصیه‌های تغذیه‌ای و کودی — زیربخشِ «توصیه‌های فنی» (کنار جدول آفات/بیماری‌ها/علف‌های هرز) */
+const V_NRECS   = [{ k: 'material', l: 'نوع کود / مادهٔ تغذیه‌ای', t: 'text' },
+                   { k: 'amount', l: 'مقدار', t: 'text' },
+                   { k: 'date', l: 'تاریخ', t: 'text' },
+                   { k: 'action', l: 'اقدام / توصیه', t: 'text', full: 1 }];
 
-const V_LISTS = { p: { rows: 'pests', defs: V_PESTS }, s: { rows: 'samples', defs: V_SAMPLES }, r: { rows: 'recs', defs: V_RECS } };
+const V_LISTS = { p: { rows: 'pests', defs: V_PESTS }, s: { rows: 'samples', defs: V_SAMPLES }, r: { rows: 'recs', defs: V_RECS }, n: { rows: 'nrecs', defs: V_NRECS } };
 
 let V_OPEN = null;              /* شناسهٔ بازدیدی که برگه‌اش باز است */
 const V_URLS = new Map();       /* آدرس موقت عکس‌ها برای آزادکردن بعدی */
@@ -3071,7 +3076,7 @@ function vNew(plotId){
   if (!Array.isArray(pl.visits)) pl.visits = [];
   const list = pl.visits;
   const v = { id: uid(), f: { date: vToday(), time: vNow(), type: V_TYPE[0], stage: '', weather: '', inspector: '' },
-              pests: [{ kind: V_PKIND[0], name: '', sev: '', pct: '', action: '' }],
+              pests: [{ kind: V_PKIND[0], name: '', sev: '', pct: '', action: '' }], nrecs: [],
               samples: [], recs: [], photos: [], sig: null, made: Date.now(), touch: Date.now() };
   list.push(v);
   save();
@@ -3302,13 +3307,29 @@ async function mediaSync(){
   if (MEDIA_BUSY) return null;
   if (GS.prov !== 'supabase' || !gsReady()) return null;   /* فقط با سرور ابری Supabase */
   MEDIA_BUSY = true;
-  const stats = { up: 0, down: 0, del: 0, fail: 0 };
+  const stats = { up: 0, down: 0, del: 0, fail: 0, missing: 0 };
   const fails = [];      /* {label, reason} — «فایل»هایی که واقعاً فرستاده/گرفته نشدند */
   const janFails = [];   /* خطاهای «جاروگر سرور» (فهرست/حذفِ فایل‌های اضافی)؛ چیزی از دادهٔ کاربر پاک نمی‌کند */
   const note = (path, e) => { try { fails.push({ label: mediaFailLabel(path), reason: String((e && e.message) || e || '') }); } catch (err) { fails.push({ label: String(path), reason: String(e || '') }); } dbgLog('media_file_fail', path + ' :: ' + String((e && e.message) || e || '')); };
   const noteJan = (label, e) => { try { janFails.push({ label: String(label), reason: String((e && e.message) || e || '') }); } catch (err) { janFails.push({ label: String(label), reason: String(e || '') }); } dbgLog('media_janitor_fail', String(label) + ' :: ' + String((e && e.message) || e || '')); };
   const mark = mediaMarkRead();
+  const missing = [];   /* ارجاع‌شده در بازدیدها ولی در سرور و در این دستگاه نیست — گم‌شدهٔ مطلق */
   try {
+    /* ۰) فهرست واقعی سرور (قبل از هر کاری): «علامت محلیِ آپلود» را با حقیقت سرور تطبیق می‌دهیم —
+          اگر فایلی از روی سرور پاک شده باشد ولی صاحبِ دستگاه عکسش را داشته باشد، خودش دوباره آپلود می‌شود. */
+    const serverHas = new Set(), listOk = {};
+    const preFix = {};
+    mediaEachVisit(v => { preFix['v/' + v.id + '/'] = 1; });
+    mediaGraveIds().forEach(id => { preFix['v/' + id + '/'] = 1; });
+    const prefixOf = path => { const m = /^(v\/[^/]+\/)/.exec(String(path || '')); return m ? m[1] : ''; };
+    for (const prefix of Object.keys(preFix)) {
+      const r = await mediaRetry(() => mediaList(prefix));
+      if (!r.ok) { console.warn('media list (pre) failed', prefix, r.error); listOk[prefix] = false; noteJan('فهرست فایل‌های مسیر «' + prefix + '»', r.error); continue; }
+      listOk[prefix] = true;
+      (r.value || []).forEach(n => serverHas.add(prefix + n));
+    }
+    /* «سرور با اطمینان فایل را ندارد» (فهرستش هم موفق بوده) */
+    const serverMissing = path => listOk[prefixOf(path)] === true && !serverHas.has(path);
     /* ۱) آپلودِ هرچه اینجا هست و سرور ندارد؛ دانلودِ هرچه اینجا نیست و بازدید به آن اشارهٔ می‌کند */
     const jobs = [];
     mediaEachVisit((v, holder) => { const js = mediaJobs(v, holder); for (let i = 0; i < js.length; i++) jobs.push(js[i]); });
@@ -3317,7 +3338,7 @@ async function mediaSync(){
       let blob = null;
       try { blob = await vIdbGet(j.store, j.key); } catch (e) { blob = null; }
       if (blob) {
-        if (!mark[j.path]) {
+        if (!mark[j.path] || serverMissing(j.path)) {
           const r = await mediaRetry(() => mediaUpload(j.path, blob));
           if (r.ok) { mark[j.path] = 1; stats.up++; }
           else { console.warn('media upload failed', j.path, r.error); stats.fail++; note(j.path, r.error); }
@@ -3326,7 +3347,12 @@ async function mediaSync(){
         const r = await mediaRetry(() => mediaDownload(j.path));
         if (!r.ok) { console.warn('media download failed', j.path, r.error); stats.fail++; note(j.path, r.error); }
         else if (r.value) { try { await vIdbPut(j.store, j.key, r.value); } catch (e) {} mark[j.path] = 1; stats.down++; }
-        /* r.value === null یعنی فایل روی سرور نیست (۴۰۰/۴۰۴): خطا نیست، فقط دانلودی ندارد */
+        else if (serverMissing(j.path)) {
+          stats.missing++; delete mark[j.path];
+          try { missing.push(mediaFailLabel(j.path)); } catch (e) { missing.push(j.path); }
+          dbgLog('media_missing', j.path);
+        }
+        /* وگرنه: سرور فایل را در فهرست داشت ولی پاسخ ۴۰۴ داد؛ تلاش بعدی دوباره امتحان می‌کند */
       }
       if (jobs.length > 6 && (i + 1) % 4 === 0) { try { gsRender('در حال همگام‌سازی رسانه… ' + vFa(i + 1) + ' از ' + vFa(jobs.length)); } catch (e) {} }
     }
@@ -3371,7 +3397,7 @@ async function mediaSync(){
     mediaMarkWrite(mark);
   } finally {
     MEDIA_BUSY = false;
-    try { dbgLog('media_sync_summary', JSON.stringify({ up: stats.up, down: stats.down, del: stats.del, fail: stats.fail, janitor: janFails.length })); } catch (e) {}
+    try { dbgLog('media_sync_summary', JSON.stringify({ up: stats.up, down: stats.down, del: stats.del, fail: stats.fail, janitor: janFails.length, missing: stats.missing })); } catch (e) {}
     try { hydrateVisits(); } catch (e) {}
   }
   /* گزارش نتیجه: خطای خودِ فایل‌ها با «فایل ناموفق»؛ خطای جاروگر جدا و با صراحتِ «داده‌ای پاک نمی‌شود» */
@@ -3380,6 +3406,11 @@ async function mediaSync(){
     const detail = fails.slice(0, 3).map(f => '• ' + escSync(f.label) + (f.reason ? ' — ' + escSync(String(f.reason).slice(0, 120)) : '')).join('<br>');
     report = '⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — در تلاش بعدی خودکار دوباره تلاش می‌شود.' + (detail ? '<br>' + detail : '') + '<br><span class="u-fs10 c-muted">اگر یک فایل همیشه ناموفق می‌ماند، همان عکس/امضا را حذف و دوباره اضافه کنید.</span>';
   }
+  if (missing.length > 0) {
+    const md = missing.slice(0, 2).map(l => '• ' + escSync(l)).join('<br>');
+    report += (report ? '<br>' : '') + '⚠ «' + vFa(missing.length) + '» فایل ارجاع‌شده (عکس/امضا) در این دستگاه و روی سرور یافت نشد — ' +
+      'اگر همان دستگاهِ ثبت‌کننده باز شود و همگام‌سازی انجام دهد، فایل‌ها به‌طور خودکار آپلود می‌شوند.' + (md ? '<br>' + md : '');
+  }
   if (janFails.length > 0) {
     const detail = janFails.slice(0, 2).map(f => '• ' + escSync(f.label) + (f.reason ? ' — ' + escSync(String(f.reason).slice(0, 120)) : '')).join('<br>');
     report += (report ? '<br>' : '') + '⚠ پاک‌سازیِ فایل‌های اضافی سرور انجام نشد (' + vFa(janFails.length) + ' مورد) — چیزی از اطلاعات شما پاک نمی‌شود.' + (detail ? '<br>' + detail : '');
@@ -3387,6 +3418,8 @@ async function mediaSync(){
   if (report) { try { gsRender(report); } catch (e) {} }
   if (stats.fail > 0) {
     try { cloudToast('⚠ همگام‌سازی رسانه: ' + vFa(stats.fail) + ' فایل ناموفق — جزئیات در کارت همگام‌سازی', 4200); } catch (e) {}
+  } else if (missing.length > 0) {
+    try { cloudToast('⚠ «' + vFa(missing.length) + '» فایل (عکس/امضا) یافت نشد — جزئیات در کارت همگام‌سازی', 4200); } catch (e) {}
   } else if (janFails.length > 0) {
     try { cloudToast('⚠ پاک‌سازیِ فایل‌های اضافی سرور انجام نشد — اطلاعات شما در امان است؛ جزئیات در کارت همگام‌سازی', 4200); } catch (e) {}
   } else if (stats.up + stats.down + stats.del > 0) {
@@ -3470,7 +3503,7 @@ function vRepeatHtml(pl, v, scope, i, row){
     }
     return '<div class="vs-f"><span>' + esc(d.l) + '</span>' + ctl + '</div>';
   }).join('');
-  const title = scope === 'p' ? 'آفت / بیماری / علف هرز' : scope === 's' ? 'نمونهٔ ارسالی' : 'توصیه';
+  const title = scope === 'p' ? 'آفت / بیماری / علف هرز' : scope === 's' ? 'نمونهٔ ارسالی' : scope === 'n' ? 'تغذیه / کود' : 'توصیه';
   return '<div class="vs-rep">'
     + '<div class="vs-rh"><b>' + title + ' ' + vFa(i + 1) + '</b><span class="sp"></span>'
     + '<button class="small danger" data-act="visit:delRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="' + scope + '" data-i="' + i + '">حذف</button></div>'
@@ -3491,6 +3524,7 @@ function visitEditorHtml(pl, v){
     + '<div class="vs-grid">' + s.fields.map(f => vFieldHtml(pl, v, 'f:' + f.k, f)).join('') + '</div></div>').join('');
 
   const pests = (v.pests || []).map((r, i) => vRepeatHtml(pl, v, 'p', i, r)).join('');
+  const nrecs = (v.nrecs || []).map((r, i) => vRepeatHtml(pl, v, 'n', i, r)).join('');
   const samples = (v.samples || []).map((r, i) => vRepeatHtml(pl, v, 's', i, r)).join('');
   const recs = (v.recs || []).map((r, i) => vRepeatHtml(pl, v, 'r', i, r)).join('');
 
@@ -3523,7 +3557,10 @@ function visitEditorHtml(pl, v){
     + '</div>'
     + '<div class="vs-eb">' + copyBar + secs
     + ((v.photos||[]).length || (v.sig && !v.sig.refused) || v.sigExpert ? '<div class="vs-warn">عکس‌ها و امضاها با «سرور ابری» میان دستگاه‌ها همگام می‌شوند؛ در حالت آفلاین روی همین دستگاه می‌مانند و پس از اتصال همگام می‌شوند.</div>' : '')
-    + '<div class="vs-sec"><div class="vs-st">آفت‌ها، بیماری‌ها و علف‌های هرز</div>' + pests
+    + '<div class="vs-sec"><div class="vs-st">توصیه‌های فنی</div>'
+    +   '<div class="vs-sub">توصیه‌های تغذیه‌ای و کودی</div>' + nrecs
+    +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="n">+ افزودن توصیهٔ تغذیه‌ای</button>'
+    +   '<div class="vs-sub">توصیه جهت آفات و بیماری‌ها و علف‌های هرز</div>' + pests
     +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="p">+ افزودن ردیف</button></div>'
     + '<details class="vs-fold" data-fold="s:' + v.id + '"' + (foldS ? ' open' : '') + '><summary>نمونهٔ ارسالی و نتیجهٔ آزمایشگاه <span class="badge">' + vFa(nS) + '</span></summary><div class="vs-fold-b">' + (samples || '')
     +   '<button class="small" data-act="visit:addRow" data-id="' + pl.id + '" data-vid="' + v.id + '" data-list="s">+ افزودن نمونه</button></div></details>'
@@ -3805,7 +3842,7 @@ function initialAdd(plotId){
          areaHa: totalHa > 0 ? faFixed(totalHa, 2) : '', code: '', gps: gps, inspector: '', notes7: '',
          score: '', status: '', limit1: '', limit2: '', limit3: '', actions: '', deadline: '' },
     rates: {}, recos: {}, samps: A_SAMP.map(() => ({ done: false, need: false })),
-    pests: [], samples: [], recs: [], photos: [], sig: null, sigExpert: null,
+    pests: [], nrecs: [], samples: [], recs: [], photos: [], sig: null, sigExpert: null,
     made: Date.now(), touch: Date.now() };
   p.visits = Array.isArray(p.visits) ? p.visits : [];
   p.visits.push(v);
@@ -4728,10 +4765,17 @@ async function visitWord(plotId, vid){
   secBlock('purity', 4);
   secBlock('agro', 5);
 
-  /* ۶ — آفت‌ها */
+  /* ۶ — توصیه‌های فنی (دو زیرجدول) */
+  const nrecRows = (v.nrecs || []).filter(r => r && (r.material || r.action || r.amount))
+    .map((r, i) => [vFa2(i + 1), r.material || '—', r.amount || '—', r.date || '—', r.action || '—']);
+  blocks.push(vP('۶ — توصیه‌های فنی', V_HEAD));
+  blocks.push(vP('۶٫۱ — توصیه‌های تغذیه‌ای و کودی', { size:26, b:true, after:40 }));
+  blocks.push(vTbl([['#', 'نوع کود / مادهٔ تغذیه‌ای', 'مقدار', 'تاریخ', 'اقدام / توصیه'],
+    ...(nrecRows.length ? nrecRows : [['—', '—', '—', '—', '—']])],
+    [1.2, 4.6, 2.4, 2.6, 6.2], { head:true }));
+  blocks.push(vP('۶٫۲ — توصیه جهت آفات و بیماری‌ها و علف‌های هرز', { size:26, b:true, after:40 }));
   const pestRows = (v.pests || []).filter(p => p && (p.kind || p.name || p.action))
     .map(p => [p.kind || '—', p.name || '—', p.sev || '—', p.pct || '—', p.action || '—']);
-  blocks.push(vP('۶ — آفات، بیماری‌ها و علف‌های هرز', V_HEAD));
   blocks.push(vTbl([['نوع', 'نام', 'شدت', 'درصد / سطح', 'اقدام'], ...(pestRows.length ? pestRows : [['—', '—', '—', '—', '—']])],
     [2.4, 4.6, 2.0, 2.6, 6.4], { head:true }));
 
@@ -6120,6 +6164,7 @@ function vsDiff(x, v){
   if(!same(x.pests, v.pests)) out.push('آفت‌ها، بیماری‌ها و علف‌های هرز');
   if(!same(x.samples, v.samples)) out.push('نمونهٔ ارسالی');
   if(!same(x.recs, v.recs)) out.push('توصیه‌ها');
+  if(!same(x.nrecs, v.nrecs)) out.push('توصیه‌های تغذیه‌ای و کودی');
   if(!same(x.photos, v.photos)) out.push('عکس‌ها');
   if(JSON.stringify(x.sig || null) !== JSON.stringify(v.sig || null)) out.push('امضا');
   if(JSON.stringify(x.sigExpert || null) !== JSON.stringify(v.sigExpert || null)) out.push('امضای کارشناس فنی');

@@ -26,7 +26,7 @@ S.ok(pf.cssH === 240 && px.cssH === 240 && pf.cssW > 250, 'بلندی هر کا�
 const titles = await A.evaluate(() => [...document.querySelectorAll('.vs-editor .vs-st')].map(e => e.textContent));
 S.ok(titles.indexOf('امضای کارشناس فنی') === titles.indexOf('امضای کشاورز') + 1 && titles.indexOf('امضای کشاورز') > 0, 'بخش «امضای کارشناس فنی» درست بعد از «امضای کشاورز» است', titles);
 S.ok(await A.evaluate(() => { const t = document.querySelector('.vs-editor').textContent; return t.includes('بازدیدکننده (کارشناس فنی)') && !t.includes('مسئول فنی') && !document.body.innerHTML.includes('مسئول فنی'); }), 'در برگه نوشته شده «بازدیدکننده (کارشناس فنی)» و عبارت «مسئول فنی» دیگر هیچ‌جای برنامه نیست');
-S.eq(Object.keys(await visit(A, a, v1)).sort(), ['f', 'id', 'made', 'pests', 'photos', 'recs', 'samples', 'sig', 'touch', '_anc'].sort(), 'بازدیدِ بی‌امضای کارشناس همان شکلِ قبلی را دارد (چیزی به آن اضافه نشده)');
+S.eq(Object.keys(await visit(A, a, v1)).sort(), ['f', 'id', 'made', 'pests', 'nrecs', 'photos', 'recs', 'samples', 'sig', 'touch', '_anc'].sort(), 'بازدیدِ بی‌امضای کارشناس همان شکلِ قبلی را دارد (چیزی به آن اضافه نشده)');
 
 S.sec('امضای کشیده‌شده ولی ثبت‌نشده گم نمی‌شود');
 await act(A, 'visit:sign'); let d = await waitDialog(A);

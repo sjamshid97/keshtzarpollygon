@@ -2,7 +2,7 @@
 // فقط همان چند درخواستی را جواب می‌دهد که برنامه می‌فرستد؛ به اینترنت وصل نمی‌شود.
 import http from 'http';
 export async function fakeSupabase() {
-  const S = { rows: new Map(), hist: [], log: [], id: 0, down: false, files: new Map() };
+  const S = { rows: new Map(), hist: [], log: [], id: 0, down: false, files: new Map(), dbglog: [] };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
     'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'access-control-expose-headers': '*' };
   const send = (r, code, obj) => { r.writeHead(code, { ...cors, 'content-type': 'application/json' }); r.end(JSON.stringify(obj)); };
@@ -24,6 +24,7 @@ export async function fakeSupabase() {
         if (q.method === 'DELETE') return send(r, 204, []);
       }
       if (p === '/rest/v1/seed_sync_history') return send(r, 200, S.hist.filter(h => h.key === key).slice(-8).reverse().map(h => ({ id: h.id, data: h.data })));
+      if (p === '/rest/v1/seed_debug_log') { if (q.method === 'POST') { try { S.dbglog.push(JSON.parse(body)); } catch (e) {} return send(r, 201, []); } return send(r, 200, []); }
       if (p.startsWith('/rest/v1/rpc/')) return send(r, 200, {});
       if (p === '/rest/v1/seed_heartbeat') return send(r, 200, []);
       if (p === '/auth/v1/health') return send(r, 200, { ok: true });
