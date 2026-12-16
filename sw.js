@@ -1,7 +1,7 @@
 /* Service Worker — دفترچهٔ مختصات قطعات
    هدف: باز شدن برنامه بدون اینترنت. کاشی‌های نقشه در IndexedDB خود برنامه ذخیره می‌شوند.
    نام کش (CACHE) با هر نسخهٔ برنامه عوض می‌شود تا فایل‌های نسخهٔ قبلی کنار بروند. */
-const CACHE = 'seedcoord-v2.11.0';
+const CACHE = 'seedcoord-v2.11.1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './fonts/Vazirmatn-Regular.woff2', './fonts/Vazirmatn-Bold.woff2', './fonts/Vazirmatn-ExtraBold.woff2'];
 
 self.addEventListener('install', (e) => {
