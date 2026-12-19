@@ -1455,7 +1455,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.11.3';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.4';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -5750,6 +5750,49 @@ function authClear(){
   AUTH.token = ''; AUTH.refresh = ''; AUTH.exp = 0; AUTH.uid = ''; AUTH.email = ''; AUTH.name = '';
   try{ localStorage.removeItem(AUTH_LOCAL); }catch(e){}
 }
+/* ── ۲٫۱۱٫۴: هماهنگی بین تب‌ها و پی‌دبلیو‌ای (رفع «لاگ‌اوتِ ناخودآگاه») ──
+   اگر همان حساب در دو تب/دو حالت باز باشد، هر دو با یک «refresh token» شروع می‌کنند؛
+   آن‌که کهنه‌تر است دوباره تمدید می‌کند و سوپابیس کل خانوادهٔ توکن را باطل می‌کند.
+   راه‌حل: قبل از هر تمدید، نسخهٔ تازه‌ترِ ذخیره‌شده در localStorage را بردار؛
+   دورِ تمدید یک قفلِ بین‌تبی بگذار تا دو تب هم‌زمان تمدید نکنند؛ و تب‌های دیگر
+   با رویداد storage از توکنِ تازهٔ هم‌دیگر باخبر شوند. */
+const AUTH_LOCK = 'seed_auth_refresh_lock_v1';
+/* شناسهٔ تب: از Math.random استفاده نمی‌کند تا توالی تصادفیِ برنامه دست نخورد */
+const AUTH_TAB = (function(){
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch(e){}
+  try { if (window.crypto && crypto.getRandomValues) { const a = new Uint32Array(2); crypto.getRandomValues(a); return Date.now().toString(36) + '-' + a[0].toString(36) + a[1].toString(36); } } catch(e){}
+  window.__AUTH_TAB_SEQ = (window.__AUTH_TAB_SEQ || 0) + 1; return String(Date.now()) + '-' + window.__AUTH_TAB_SEQ;
+})();
+function authLockRead(){ try{ return JSON.parse(localStorage.getItem(AUTH_LOCK) || 'null'); }catch(e){ return null; } }
+function authLockTake(){ try{ localStorage.setItem(AUTH_LOCK, JSON.stringify({ tab: AUTH_TAB, ts: Date.now() })); return true; }catch(e){ return false; } }
+function authLockFree(){ try{ const l = authLockRead(); if(!l || l.tab === AUTH_TAB) localStorage.removeItem(AUTH_LOCK); }catch(e){} }
+function authNoteErr(m){ try{ localStorage.setItem('seed_auth_last_err', String(m || '') + ' @ ' + new Date().toISOString()); }catch(e){} }
+/* اگر تبِ دیگری تازه‌تر ذخیره کرده باشد، همان را بگیر؛ هرگز با توکنِ کهنه سراغ سرور نرو */
+function authAdoptStored(){
+  try{
+    const o = JSON.parse(localStorage.getItem(AUTH_LOCAL) || 'null');
+    if(o && o.token && o.exp && o.exp > (AUTH.exp || 0)){
+      AUTH.token = o.token; AUTH.refresh = o.refresh || AUTH.refresh; AUTH.exp = o.exp;
+      AUTH.uid = o.uid || AUTH.uid; AUTH.email = o.email || AUTH.email; AUTH.name = o.name || AUTH.name;
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+/* تبِ دیگری قفل تمدید را دارد؟ حداکثر ~۳ ثانیه صبر کن تا تمام و ذخیره کند، بعد مالِ تازه را بگیر */
+async function authWaitPeer(){
+  const l = authLockRead();
+  if(!l || l.tab === AUTH_TAB || !l.ts || (Date.now() - l.ts) > 10000) return authAdoptStored();
+  for(let i = 0; i < 20; i++){
+    await new Promise(r => setTimeout(r, 150));
+    if(authAdoptStored()) return true;
+    const l2 = authLockRead();
+    if(!l2 || l2.tab !== AUTH_TAB) break;   /* قفل آزاد شد */
+  }
+  return authAdoptStored();
+}
+/* توکنِ تازه از تبِ دیگر؟ همین‌جا هم بپذیر (بدون نیاز به تمدید) */
+try{ window.addEventListener('storage', function(e){ if(e && e.key === AUTH_LOCAL) authAdoptStored(); }); }catch(e){}
 function authOn(){ return !!(AUTH.token && AUTH.uid); }
 function authWho(){ return AUTH.name || (AUTH.email ? String(AUTH.email).split('@')[0] : ''); }
 function authNameFromUser(u){
@@ -5759,12 +5802,15 @@ function authNameFromUser(u){
 async function authEnsureFresh(){
   if(!AUTH.refresh) return false;
   if(AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;
+  if(authAdoptStored() && AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;
   const base = sbBase(); if(!base || !GS.token) return false;
+  if(await authWaitPeer()) { if(AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true; }
+  authLockTake();
   try{
     const r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
       headers:{ apikey: GS.token, 'Content-Type':'application/json' },
       body: JSON.stringify({ refresh_token: AUTH.refresh }) });
-    if(!r.ok){ try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){} return false; }
+    if(!r.ok){ try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){} try{ authNoteErr('ensureFresh HTTP ' + r.status); }catch(e){} return false; }
     const j = await r.json();
     AUTH.token = j.access_token || AUTH.token;
     AUTH.refresh = j.refresh_token || AUTH.refresh;
@@ -5773,39 +5819,49 @@ async function authEnsureFresh(){
     if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
     authSave();
     return true;
-  }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} return false; }
+  }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} try{ authNoteErr(String((e && e.message) || e || '')); }catch(err){} return false; }
+  finally{ authLockFree(); }
 }
 /* پیش از هر تماس با سرور: نشِط اگر قابل تمدید است تمدید شود؛ اگر سرور آن را باطل اعلام کرده (۴xx) پاک می‌شود
    تا کاربر پیام درست ببیند؛ خطای شبکه/۵xx جلوِ کار را نمی‌گیرد. */
 async function authPreflight(){
   if(!AUTH.refresh) return true;                       /* مسیر ناشناس (بدون حساب) — همان رفتار قبلی */
   if(AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;
+  if(authAdoptStored() && AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;
   const base = sbBase(); if(!base || !GS.token) return false;
-  let r = null;
+  if(await authWaitPeer()) { if(AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true; }
+  authLockTake();
   try{
-    r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
-      headers:{ apikey: GS.token, 'Content-Type':'application/json' },
-      body: JSON.stringify({ refresh_token: AUTH.refresh }) });
-  }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} return true; }
-  if(!r.ok){
-    try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){}
-    if(r.status >= 400 && r.status < 500){
-      try{ authClear(); authRender(); render(); }catch(e){}
-      try{ gsRender('⚠ نشست حساب شما باطل شده — دوباره وارد حساب شوید (داده‌ها روی این دستگاه محفوظ است).'); }catch(e){}
-      return false;
+    let r = null;
+    try{
+      r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
+        headers:{ apikey: GS.token, 'Content-Type':'application/json' },
+        body: JSON.stringify({ refresh_token: AUTH.refresh }) });
+    }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} try{ authNoteErr(String((e && e.message) || e || '')); }catch(err){} return true; }
+    if(!r.ok){
+      try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){}
+      try{ authNoteErr('preflight HTTP ' + r.status); }catch(e){}
+      if(r.status >= 400 && r.status < 500){
+        /* شاید تبِ دیگری همین چند لحظه تمدید کرده و ذخیره کرده باشد؛ قبل از لاگ‌اوت، یک‌بار دیگر بخوان */
+        if(authAdoptStored() && AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;   /* finally قفل را آزاد می‌کند */
+        try{ authClear(); authRender(); render(); }catch(e){}
+        try{ authNoteErr('preflight HTTP ' + r.status + ' → forced logout'); }catch(e){}
+        try{ gsRender('⚠ نشست حساب شما باطل شده — دوباره وارد حساب شوید (داده‌ها روی این دستگاه محفوظ است).'); }catch(e){}
+        return false;
+      }
+      return true;
     }
+    try{
+      const j = await r.json();
+      AUTH.token = j.access_token || AUTH.token;
+      AUTH.refresh = j.refresh_token || AUTH.refresh;
+      AUTH.exp = Date.now() + ((j.expires_in || 3600) * 1000);
+      const u = j.user || null;
+      if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
+      authSave();
+    }catch(e){}
     return true;
-  }
-  try{
-    const j = await r.json();
-    AUTH.token = j.access_token || AUTH.token;
-    AUTH.refresh = j.refresh_token || AUTH.refresh;
-    AUTH.exp = Date.now() + ((j.expires_in || 3600) * 1000);
-    const u = j.user || null;
-    if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
-    authSave();
-  }catch(e){}
-  return true;
+  } finally { authLockFree(); }
 }
 async function authSignIn(email, pass){
   const base = sbBase();
@@ -6096,6 +6152,7 @@ async function gsDiag(){
   L.push('آدرس (پاک‌شده): ' + (GS.url || '(خالی)'));
   L.push('کلید: ' + (GS.token ? GS.token.slice(0, 12) + '… (' + GS.token.length + ' نویسه)' : '(خالی)'));
   L.push('کدِ همگام‌سازی: ' + (GS.key || '(خالی)'));
+  try{ const le = localStorage.getItem('seed_auth_last_err'); L.push('آخرین خطای تمدید نشست (این دستگاه): ' + (le || '(ثبت نشده)')); }catch(e){}
   const miss = gsWhyNotReady();
   if(miss.length){ no('این‌ها ناقص‌اند: ' + miss.join('، ')); }
   else ok('هر سه مقدار پر است');
