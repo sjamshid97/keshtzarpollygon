@@ -1455,7 +1455,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.11.6';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.7';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -3279,14 +3279,15 @@ async function mediaRetry(fn){
   }
 }
 /* این فایل مالِ کدام بازدید/گزارش است؟ برای پیامِ خطا: «بازدید ۱۴۰۳/۱۲/۱۰ — پروژه X / قطعه Y» */
-function mediaFailLabel(path){
+/* مکان‌یابیِ یک فایل رسانه در داده‌های محلی: پروژه/قطعه/تاریخ/برچسب — برای لاگ و عیب‌یابی */
+function mediaLocate(path){
   try {
     const m = /^v\/([^/]+)\//.exec(String(path || ''));
-    if (!m) return String(path);
+    if (!m) return { vid: '', proj: '', plot: '', date: '', label: String(path) };
     const vid = m[1];
-    let label = null;
+    let found = null;
     mediaEachVisit((v, holder) => {
-      if (label || v.id !== vid) return;
+      if (found || v.id !== vid) return;
       const f = v.f || {};
       const isInit = v && v.kind === 'init';
       let projName = '', holderName = '';
@@ -3294,12 +3295,15 @@ function mediaFailLabel(path){
         if (p.id === holder.id) projName = p.name || '';
         (p.plots || []).forEach(pl => { if (pl && pl.id === holder.id) { projName = p.name || ''; holderName = pl.name || ''; } });
       });
-      label = (holderName ? 'بازدید قطعهٔ «' + holderName + '»' : (isInit ? 'گزارش ارزیابی اولیهٔ «' + projName + '»' : 'گزارش کلی «' + projName + '»')) + (f.date ? ' — تاریخ ' + f.date : '');
-      if (projName && holderName) label += ' — پروژهٔ «' + projName + '»';
+      const base = holderName ? 'بازدید قطعهٔ «' + holderName + '»' : (isInit ? 'گزارش ارزیابی اولیهٔ «' + projName + '»' : 'گزارش کلی «' + projName + '»');
+      const date = f.date || '';
+      const label = base + (date ? ' — تاریخ ' + date : '') + (projName && holderName ? ' — پروژهٔ «' + projName + '»' : '');
+      found = { vid, proj: projName, plot: holderName, date, label };
     });
-    return label || 'مسیر ' + path;
-  } catch (e) { return String(path); }
+    return found || { vid, proj: '', plot: '', date: '', label: 'مسیر ' + path };
+  } catch (e) { return { vid: '', proj: '', plot: '', date: '', label: String(path) }; }
 }
+function mediaFailLabel(path){ const r = mediaLocate(path); return (r && r.label) || String(path); }
 async function mediaSync(){
   if (MEDIA_BUSY) return null;
   if (GS.prov !== 'supabase' || !gsReady()) return null;   /* فقط با سرور ابری Supabase */
@@ -3351,7 +3355,8 @@ async function mediaSync(){
           let lab = j.path;
           try { lab = mediaFailLabel(j.path); } catch (e) {}
           missing.push(lab);
-          missingNow[j.path] = { t: (prevMissing[j.path] && prevMissing[j.path].t) || Date.now(), label: lab };
+          const loc = mediaLocate(j.path) || {};
+          missingNow[j.path] = { t: (prevMissing[j.path] && prevMissing[j.path].t) || Date.now(), label: lab, proj: loc.proj || '', plot: loc.plot || '', date: loc.date || '' };
           if(!prevMissing[j.path]) { try{ logEvent('media_missing', j.path); }catch(e){} }   /* فقط تازه‌گمشده‌ها ثبت شوند — نه هر بار */
         }
         /* وگرنه: سرور فایل را در فهرست داشت ولی پاسخ ۴۰۴ داد؛ تلاش بعدی دوباره امتحان می‌کند */
@@ -6212,6 +6217,34 @@ async function gsDiag(){
       L.push('  ' + d + ' • ' + it.e + (it.m ? ' — ' + it.m : ''));
     });
     L.push('(پاک‌کردن: با دستور logClearLocal() از کنسول مرورگر؛ یا ورودِ تازه، صف را می‌فرستد)');
+  }catch(e){}
+  try{
+    const missM = (function(){ try{ return JSON.parse(localStorage.getItem('seed_media_missing_v1') || '{}'); }catch(e){ return {}; } })();
+    const mKeys = Object.keys(missM);
+    L.push('— فایل‌های گمشدهٔ رسانه (بر پایهٔ آخرین همگام‌سازیِ این دستگاه) —');
+    if(!mKeys.length) {
+      L.push('هیچ فایلِ گمشده‌ای ثبت نیست ✅');
+    } else {
+      L.push('«' + vFa(mKeys.length) + '» فایل (عکس/امضا) ارجاع‌شده ولی نه روی سرور نه روی همین دستگاه موجود است — دسته‌بندی‌شده بر اساس پروژه:');
+      const groups = {};
+      mKeys.forEach(function(p){
+        const it = missM[p] || {};
+        const g = it.proj || '(بازدیدِ بدون پروژه روی این دستگاه — احتمالاً فقط روی دستگاهِ ثبت‌کننده معلوم است)';
+        (groups[g] = groups[g] || []).push({ p: p, it: it });
+      });
+      Object.keys(groups).sort().forEach(function(g){
+        L.push('');
+        L.push('پروژهٔ «' + escSync(g) + '» — «' + vFa(groups[g].length) + '» فایل:');
+        groups[g].forEach(function(x){
+          const p = x.p, it = x.it;
+          let d = ''; try{ d = new Date(it.t).toLocaleDateString('fa-IR'); }catch(e){}
+          L.push('  • ' + escSync(it.label || p) + ' — ' + escSync(p) + (d ? ' (اولین‌بار: ' + d + ')' : ''));
+        });
+      });
+      L.push('');
+      L.push('برای بازیابی: دستگاهِ ثبت‌کننده را باز کرده و همگام‌سازی کنید؛ فایل‌ها خودکار آپلود می‌شوند.');
+    }
+    L.push('(برای تازه‌سازی: ابتدا همگام‌سازی را بزنید، سپس دوباره «عیب‌یابی» بگیرید.)');
   }catch(e){}
   const miss = gsWhyNotReady();
   if(miss.length){ no('این‌ها ناقص‌اند: ' + miss.join('، ')); }
