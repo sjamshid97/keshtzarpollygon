@@ -1455,7 +1455,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.11.5';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.6';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -3311,6 +3311,8 @@ async function mediaSync(){
   const noteJan = (label, e) => { try { janFails.push({ label: String(label), reason: String((e && e.message) || e || '') }); } catch (err) { janFails.push({ label: String(label), reason: String(e || '') }); } dbgLog('media_janitor_fail', String(label) + ' :: ' + String((e && e.message) || e || '')); };
   const mark = mediaMarkRead();
   const missing = [];   /* ارجاع‌شده در بازدیدها ولی در سرور و در این دستگاه نیست — گم‌شدهٔ مطلق */
+  const missingNow = {}; /* ثبت ماندگار برای «عیب‌یابی اتصال»: path → {t,label} — در پایانِ همگام‌سازی جای قبلی را می‌گیرد */
+  const prevMissing = (function(){ try{ return JSON.parse(localStorage.getItem('seed_media_missing_v1') || '{}'); }catch(e){ return {}; } })();
   try {
     /* ۰) فهرست واقعی سرور (قبل از هر کاری): «علامت محلیِ آپلود» را با حقیقت سرور تطبیق می‌دهیم —
           اگر فایلی از روی سرور پاک شده باشد ولی صاحبِ دستگاه عکسش را داشته باشد، خودش دوباره آپلود می‌شود. */
@@ -3346,8 +3348,11 @@ async function mediaSync(){
         else if (r.value) { try { await vIdbPut(j.store, j.key, r.value); } catch (e) {} mark[j.path] = 1; stats.down++; }
         else if (serverMissing(j.path)) {
           stats.missing++; delete mark[j.path];
-          try { missing.push(mediaFailLabel(j.path)); } catch (e) { missing.push(j.path); }
-          dbgLog('media_missing', j.path);
+          let lab = j.path;
+          try { lab = mediaFailLabel(j.path); } catch (e) {}
+          missing.push(lab);
+          missingNow[j.path] = { t: (prevMissing[j.path] && prevMissing[j.path].t) || Date.now(), label: lab };
+          if(!prevMissing[j.path]) { try{ logEvent('media_missing', j.path); }catch(e){} }   /* فقط تازه‌گمشده‌ها ثبت شوند — نه هر بار */
         }
         /* وگرنه: سرور فایل را در فهرست داشت ولی پاسخ ۴۰۴ داد؛ تلاش بعدی دوباره امتحان می‌کند */
       }
@@ -3394,6 +3399,7 @@ async function mediaSync(){
     mediaMarkWrite(mark);
   } finally {
     MEDIA_BUSY = false;
+    try { localStorage.setItem('seed_media_missing_v1', JSON.stringify(missingNow)); } catch (e) {}   /* فهرستِ گمشده‌ها را با حقیقت همین همگام‌سازی تازه کن */
     try { dbgLog('media_sync_summary', JSON.stringify({ up: stats.up, down: stats.down, del: stats.del, fail: stats.fail, janitor: janFails.length, missing: stats.missing })); } catch (e) {}
     try { hydrateVisits(); } catch (e) {}
   }
@@ -5785,8 +5791,7 @@ function logEvent(event, detail){
 async function logFlush(){
   if(LOG_FLUSHING) return;
   const base = (typeof sbBase === 'function') ? sbBase() : '';
-  if(!base || !GS || !GS.token) return;
-  if(!(AUTH.token && AUTH.exp && Date.now() < AUTH.exp - 30000)) return;   /* نشست معتبر نیست — ارسال نمی‌کنیم؛ در فرصت بعدی تلاش می‌شود */
+  if(!base || !GS || !GS.token) return;   /* همیشه تلاش می‌کنیم (مثل لاگر قبلی)؛ اگر سرور رد کرد، موردها در صف می‌مانند و در دفعهٔ بعد دوباره فرستاده می‌شوند */
   LOG_FLUSHING = true;
   try{
     let q = []; try{ q = JSON.parse(localStorage.getItem(LOG_QUEUE) || '[]'); }catch(e){ q = []; }
