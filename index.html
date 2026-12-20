@@ -1455,7 +1455,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.11.4';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.5';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -5767,6 +5767,43 @@ function authLockRead(){ try{ return JSON.parse(localStorage.getItem(AUTH_LOCK) 
 function authLockTake(){ try{ localStorage.setItem(AUTH_LOCK, JSON.stringify({ tab: AUTH_TAB, ts: Date.now() })); return true; }catch(e){ return false; } }
 function authLockFree(){ try{ const l = authLockRead(); if(!l || l.tab === AUTH_TAB) localStorage.removeItem(AUTH_LOCK); }catch(e){} }
 function authNoteErr(m){ try{ localStorage.setItem('seed_auth_last_err', String(m || '') + ' @ ' + new Date().toISOString()); }catch(e){} }
+/* ── لاگرِ محلیِ قابل‌اتکا (مستقل از شبکه و نشست) ──
+   هر رویداد هم در یک حلقهٔ کوچک در localStorage می‌نشیند (تا ۱۲۰ رویداد آخرِ همان دستگاه) و هم در صفِ «ارسال‌نشده»؛
+   وقتی نشست معتبر است، صف خودکار تخلیه و به جدول seed_debug_log فرستاده می‌شود؛ اگر نه، روی همین دستگاه می‌ماند
+   تا بعداً — با اولین نشستِ معتبر — برود. هیچ چیزی خاموش ثبت نمی‌شود و هیچ‌چیز از بین نمی‌رود. */
+const LOG_RING = 'seed_log_v1', LOG_QUEUE = 'seed_log_unsent_v1', LOG_MAX = 120;
+let LOG_FLUSHING = false;
+function logRead(){ try{ return JSON.parse(localStorage.getItem(LOG_RING) || '[]'); }catch(e){ return []; } }
+function logQueueLen(){ try{ return (JSON.parse(localStorage.getItem(LOG_QUEUE) || '[]') || []).length; }catch(e){ return 0; } }
+function logQueue(){ try{ return JSON.parse(localStorage.getItem(LOG_QUEUE) || '[]'); }catch(e){ return []; } }
+function logEvent(event, detail){
+  const it = { t: Date.now(), d: (typeof syncDeviceName === 'function' ? syncDeviceName() : ''), e: String(event || '').slice(0, 60), m: String(detail || '').slice(0, 300) };
+  try{ const a = logRead(); a.push(it); while(a.length > LOG_MAX) a.shift(); localStorage.setItem(LOG_RING, JSON.stringify(a)); }catch(e){}
+  try{ const q = logQueue(); q.push(it); while(q.length > LOG_MAX) q.shift(); localStorage.setItem(LOG_QUEUE, JSON.stringify(q)); }catch(e){}
+  try{ logFlush(); }catch(e){}
+}
+async function logFlush(){
+  if(LOG_FLUSHING) return;
+  const base = (typeof sbBase === 'function') ? sbBase() : '';
+  if(!base || !GS || !GS.token) return;
+  if(!(AUTH.token && AUTH.exp && Date.now() < AUTH.exp - 30000)) return;   /* نشست معتبر نیست — ارسال نمی‌کنیم؛ در فرصت بعدی تلاش می‌شود */
+  LOG_FLUSHING = true;
+  try{
+    let q = []; try{ q = JSON.parse(localStorage.getItem(LOG_QUEUE) || '[]'); }catch(e){ q = []; }
+    if(!q.length) return;
+    const keep = [];
+    for(const it of q){
+      try{
+        const r = await fetch(base + '/rest/v1/seed_debug_log', { method:'POST', headers: sbHeaders(),
+          body: JSON.stringify({ device: it.d, event: it.e, detail: new Date(it.t).toISOString() + ' | ' + it.m }) });
+        if(!r.ok) keep.push(it);
+      }catch(e){ keep.push(it); }
+    }
+    try{ localStorage.setItem(LOG_QUEUE, JSON.stringify(keep)); }catch(e){}
+  } finally { LOG_FLUSHING = false; }
+}
+/* پاک‌کردنِ لاگ این دستگاه (کاربر صریحاً بخواهد) */
+function logClearLocal(){ try{ localStorage.removeItem(LOG_RING); localStorage.removeItem(LOG_QUEUE); localStorage.removeItem('seed_auth_last_err'); }catch(e){} }
 /* اگر تبِ دیگری تازه‌تر ذخیره کرده باشد، همان را بگیر؛ هرگز با توکنِ کهنه سراغ سرور نرو */
 function authAdoptStored(){
   try{
@@ -5774,6 +5811,7 @@ function authAdoptStored(){
     if(o && o.token && o.exp && o.exp > (AUTH.exp || 0)){
       AUTH.token = o.token; AUTH.refresh = o.refresh || AUTH.refresh; AUTH.exp = o.exp;
       AUTH.uid = o.uid || AUTH.uid; AUTH.email = o.email || AUTH.email; AUTH.name = o.name || AUTH.name;
+      try{ logEvent('auth_adopt_stored', 'توکن تازه‌ترِ تبِ دیگر گرفته شد (تمدید لازم نشد)'); }catch(e){}
       return true;
     }
   }catch(e){}
@@ -5783,6 +5821,7 @@ function authAdoptStored(){
 async function authWaitPeer(){
   const l = authLockRead();
   if(!l || l.tab === AUTH_TAB || !l.ts || (Date.now() - l.ts) > 10000) return authAdoptStored();
+  try{ logEvent('auth_lock_wait', 'تبِ دیگری در حال تمدید بود؛ حداکثر ~۳ ثانیه صبر شد'); }catch(e){}
   for(let i = 0; i < 20; i++){
     await new Promise(r => setTimeout(r, 150));
     if(authAdoptStored()) return true;
@@ -5810,16 +5849,17 @@ async function authEnsureFresh(){
     const r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
       headers:{ apikey: GS.token, 'Content-Type':'application/json' },
       body: JSON.stringify({ refresh_token: AUTH.refresh }) });
-    if(!r.ok){ try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){} try{ authNoteErr('ensureFresh HTTP ' + r.status); }catch(e){} return false; }
+    if(!r.ok){ try{ logEvent('auth_refresh_fail', 'ensureFresh HTTP ' + r.status); }catch(e){} try{ authNoteErr('ensureFresh HTTP ' + r.status); }catch(e){} return false; }
     const j = await r.json();
     AUTH.token = j.access_token || AUTH.token;
     AUTH.refresh = j.refresh_token || AUTH.refresh;
     AUTH.exp = Date.now() + ((j.expires_in || 3600) * 1000);
     const u = j.user || null;
-    if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
+      if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
     authSave();
+    try{ logFlush(); }catch(e){}
     return true;
-  }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} try{ authNoteErr(String((e && e.message) || e || '')); }catch(err){} return false; }
+  }catch(e){ try{ logEvent('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} try{ authNoteErr(String((e && e.message) || e || '')); }catch(err){} return false; }
   finally{ authLockFree(); }
 }
 /* پیش از هر تماس با سرور: نشِط اگر قابل تمدید است تمدید شود؛ اگر سرور آن را باطل اعلام کرده (۴xx) پاک می‌شود
@@ -5837,13 +5877,14 @@ async function authPreflight(){
       r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
         headers:{ apikey: GS.token, 'Content-Type':'application/json' },
         body: JSON.stringify({ refresh_token: AUTH.refresh }) });
-    }catch(e){ try{ dbgLog('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} try{ authNoteErr(String((e && e.message) || e || '')); }catch(err){} return true; }
+    }catch(e){ try{ logEvent('auth_refresh_fail', String((e && e.message) || e || '')); }catch(err){} try{ authNoteErr(String((e && e.message) || e || '')); }catch(err){} return true; }
     if(!r.ok){
-      try{ dbgLog('auth_refresh_fail', 'HTTP ' + r.status); }catch(e){}
+      try{ logEvent('auth_refresh_fail', 'preflight HTTP ' + r.status); }catch(e){}
       try{ authNoteErr('preflight HTTP ' + r.status); }catch(e){}
       if(r.status >= 400 && r.status < 500){
         /* شاید تبِ دیگری همین چند لحظه تمدید کرده و ذخیره کرده باشد؛ قبل از لاگ‌اوت، یک‌بار دیگر بخوان */
         if(authAdoptStored() && AUTH.token && Date.now() < (AUTH.exp || 0) - 60000) return true;   /* finally قفل را آزاد می‌کند */
+        try{ logEvent('auth_forced_logout', 'HTTP ' + r.status + ' — نشست پاک شد؛ توکن تب موازی هم تازه‌تر نبود'); }catch(e){}
         try{ authClear(); authRender(); render(); }catch(e){}
         try{ authNoteErr('preflight HTTP ' + r.status + ' → forced logout'); }catch(e){}
         try{ gsRender('⚠ نشست حساب شما باطل شده — دوباره وارد حساب شوید (داده‌ها روی این دستگاه محفوظ است).'); }catch(e){}
@@ -5859,6 +5900,7 @@ async function authPreflight(){
       const u = j.user || null;
       if(u){ AUTH.uid = u.id || AUTH.uid; AUTH.email = u.email || AUTH.email; AUTH.name = authNameFromUser(u) || AUTH.name; }
       authSave();
+      try{ logFlush(); }catch(e){}
     }catch(e){}
     return true;
   } finally { authLockFree(); }
@@ -5883,8 +5925,10 @@ async function authSignIn(email, pass){
   const u = j.user || {};
   AUTH.uid = u.id || ''; AUTH.email = u.email || String(email||'').trim(); AUTH.name = authNameFromUser(u) || AUTH.email.split('@')[0];
   authSave();
+  try{ logEvent('auth_signin', 'ورود موفق (ایمیل ثبت نمی‌شود)'); }catch(e){}
 }
 async function authSignOut(){
+  try{ logEvent('auth_signout', 'خروج دستی از حساب (همین دستگاه)'); }catch(e){}
   try{ if(AUTH.token){ await fetch(sbBase() + '/auth/v1/logout', { method:'POST', headers:{ apikey: GS.token, Authorization:'Bearer ' + AUTH.token } }); } }catch(e){}
   authClear();
 }
@@ -6153,6 +6197,17 @@ async function gsDiag(){
   L.push('کلید: ' + (GS.token ? GS.token.slice(0, 12) + '… (' + GS.token.length + ' نویسه)' : '(خالی)'));
   L.push('کدِ همگام‌سازی: ' + (GS.key || '(خالی)'));
   try{ const le = localStorage.getItem('seed_auth_last_err'); L.push('آخرین خطای تمدید نشست (این دستگاه): ' + (le || '(ثبت نشده)')); }catch(e){}
+  try{
+    await logFlush();   /* اگر نشست معتبر است، صفِ لاگ محلی را بفرست */
+    const ring = logRead();
+    L.push('— لاگ محلی این دستگاه —');
+    L.push('رویدادهای ثبت‌شده: ' + ring.length + ' (هنوز به سرور نرسیده: ' + logQueueLen() + ')');
+    ring.slice(-12).forEach(function(it){
+      let d = String(it.t); try{ d = new Date(it.t).toLocaleString('fa-IR'); }catch(e){}
+      L.push('  ' + d + ' • ' + it.e + (it.m ? ' — ' + it.m : ''));
+    });
+    L.push('(پاک‌کردن: با دستور logClearLocal() از کنسول مرورگر؛ یا ورودِ تازه، صف را می‌فرستد)');
+  }catch(e){}
   const miss = gsWhyNotReady();
   if(miss.length){ no('این‌ها ناقص‌اند: ' + miss.join('، ')); }
   else ok('هر سه مقدار پر است');
