@@ -1002,6 +1002,28 @@
   .acc-inner > summary::after{content:'⌄'; margin-inline-start:auto; color:var(--faint,#8aa); transition:transform .18s}
   .acc-inner[open] > summary::after{transform:rotate(180deg)}
   .acc-inner-b{padding:12px}
+
+  /* ── ۲٫۱۲٫۰: دیت‌پیکر شمسیِ آفلاین ── */
+  .fa-cal{position:fixed; z-index:1200; width:288px; max-width:calc(100vw - 20px);
+    background:var(--surface,#fff); border:1px solid var(--green-line); border-radius:14px;
+    box-shadow:var(--sh-2,0 12px 32px rgba(0,0,0,.16)); padding:10px; direction:rtl; user-select:none;
+    font-family:inherit}
+  .fa-cal-hd{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px}
+  .fa-cal-hd b{font-size:14px; color:var(--green-700,#1f6f43)}
+  .fa-cal-hd .nav{display:flex; gap:4px}
+  .fa-cal-hd button{display:grid; place-items:center; min-width:34px; height:34px; border:1px solid var(--green-line); background:var(--green-50,#eef6f0); color:var(--green-700,#1f6f43); border-radius:9px; font-size:15px; cursor:pointer; font-family:inherit}
+  .fa-cal-wd,.fa-cal-days{display:grid; grid-template-columns:repeat(7,1fr); gap:2px}
+  .fa-cal-wd span{text-align:center; font-size:11px; color:var(--muted,#667); padding:2px 0 4px}
+  .fa-cal-days button{min-height:38px; border:1px solid transparent; background:transparent; border-radius:10px; font-size:13px; cursor:pointer; font-family:inherit}
+  .fa-cal-days button.bd{border-color:transparent}
+  .fa-cal-days button:hover{background:var(--green-50,#eef6f0)}
+  .fa-cal-days button.today{outline:1.5px solid var(--green,#1f6f43); outline-offset:-1.5px}
+  .fa-cal-days button.sel{background:var(--green,#1f6f43); color:#fff; font-weight:700}
+  .fa-cal-days button.blank{pointer-events:none; visibility:hidden}
+  .fa-cal-ft{display:flex; gap:6px; margin-top:8px}
+  .fa-cal-ft button{flex:1; min-height:36px; border:1px solid var(--line); background:#fff; border-radius:9px; font-family:inherit; font-size:12px; cursor:pointer}
+  .fa-cal-ft button.ok{background:var(--green,#1f6f43); border-color:var(--green,#1f6f43); color:#fff}
+  input.fa-date-on{outline:2px solid var(--green,#1f6f43); outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -1455,7 +1477,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.11.8';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.12.0';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -10356,6 +10378,161 @@ function uiCopy(text, okText){
   }
   return uiShowText('کپی دستی', text);
 }
+</script>
+<script>
+/* ═══════════ ۲٫۱۲٫۰: دیت‌پیکر شمسیِ آفلاین ═══════════
+   هیچ بستهٔ بیرونی نیست: تبدیل جلالی ↔ میلادی با Intl همین مرورگر انجام می‌شود.
+   روی هر خانهٔ متنی که «تاریخ» باشد همین دیت‌پیکر خودش باز می‌شود؛ تایپ دستی هم آزاد است. */
+(function(){
+  var FA_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+  var FA_WD     = ['ش','ی','د','س','چ','پ','ج'];
+  var FA_D      = '۰۱۲۳۴۵۶۷۸۹';
+  function fa(s){ return String(s).replace(/[0-9]/g, function(c){ return FA_D[+c]; }); }
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function latDigits(s){ var FA='۰۱۲۳۴۵۶۷۸۹', AR='٠١٢٣٤٥٦٧٨٩', o=''; s=String(s||''); for(var i=0;i<s.length;i++){ var ch=s[i]; var j=FA.indexOf(ch); if(j>=0){ o+=j; continue; } j=AR.indexOf(ch); if(j>=0){ o+=j; continue; } o+=ch; } return o; }
+  var fmtJ = null;
+  try { fmtJ = new Intl.DateTimeFormat('en-u-ca-persian', { year:'numeric', month:'numeric', day:'numeric' }); }
+  catch (e) { return; }
+  function partsOf(ms){ var out = {}; fmtJ.formatToParts(new Date(ms)).forEach(function(p){ if(p.type !== 'literal') out[p.type] = parseInt(p.value, 10); }); return out; }
+  function key(y, m, d){ return y * 10000 + m * 100 + d; }
+  function todayParts(){ var p = partsOf(Date.now()); return { y: p.year, m: p.month, d: p.day }; }
+  function jToGMs(y, m, d){
+    var lo = Date.UTC(y + 619, 0, 1), hi = Date.UTC(y + 623, 11, 31), target = key(y, m, d);
+    while (lo <= hi){
+      var mid = lo + Math.floor((hi - lo) / 2), p = partsOf(mid), k = key(p.year, p.month, p.day);
+      if (k === target) return mid;
+      if (k < target) lo = mid + 86400000; else hi = mid - 86400000;
+    }
+    return null;
+  }
+  function monthLength(y, m){
+    if (m <= 6) return 31;
+    if (m <= 11) return 30;
+    return jToGMs(y, 12, 30) !== null ? 30 : 29;
+  }
+  /* هفته از شنبه شروع می‌شود؛ برگرداند: ۰=شنبه … ۶=جمعه */
+  function weekdayIndex(y, m, d){ var ms = jToGMs(y, m, d); var g = new Date(ms).getUTCDay(); return (g + 1) % 7; }
+  function parseTyped(s){
+    s = latDigits(String(s || '').trim());
+    var m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], da = +m[3];
+    if (y < 1300 || y > 1500 || mo < 1 || mo > 12 || da < 1 || da > monthLength(y, mo)) return null;
+    return { y: y, m: mo, d: da };
+  }
+  var cal = null, target = null, view = null, picked = null;
+  function ensureCal(){
+    if (cal) return cal;
+    cal = document.createElement('div');
+    cal.id = 'faCal'; cal.className = 'fa-cal'; cal.setAttribute('role', 'dialog'); cal.setAttribute('aria-label', 'انتخاب تاریخ شمسی');
+    cal.innerHTML =
+      '<div class="fa-cal-hd"><b id="faCalTitle"></b><span class="nav">'
+      + '<button type="button" data-fnav="y-" aria-label="سال قبل">‹‹</button>'
+      + '<button type="button" data-fnav="m-" aria-label="ماه قبل">‹</button>'
+      + '<button type="button" data-fnav="m+" aria-label="ماه بعد">›</button>'
+      + '<button type="button" data-fnav="y+" aria-label="سال بعد">››</button>'
+      + '</span></div>'
+      + '<div class="fa-cal-wd">' + FA_WD.map(function(w){ return '<span>' + w + '</span>'; }).join('') + '</div>'
+      + '<div class="fa-cal-days" id="faCalDays"></div>'
+      + '<div class="fa-cal-ft"><button type="button" data-fact="clear">پاک‌کردن</button>'
+      + '<button type="button" data-fact="today" class="ok">امروز</button></div>';
+    document.body.appendChild(cal);
+    cal.addEventListener('mousedown', function(e){ e.preventDefault(); });   /* فوکوس از خانهٔ تاریخ خارج نشود */
+    cal.addEventListener('click', function(e){
+      var nav = e.target.closest('[data-fnav]');
+      if (nav) { moveView(nav.getAttribute('data-fnav')); return; }
+      var act = e.target.closest('[data-fact]');
+      if (act) {
+        if (act.getAttribute('data-fact') === 'today') { var t = todayParts(); commit(t.y, t.m, t.d, true); return; }
+        clearDate(); return;
+      }
+      var day = e.target.closest('[data-fday]');
+      if (day) { commit(view.y, view.m, +day.getAttribute('data-fday'), true); }
+    });
+    return cal;
+  }
+  function moveView(how){
+    if (!view) return;
+    var d = (how === 'y-' || how === 'm-') ? -1 : 1;
+    var stepM = (how[0] === 'y') ? 12 * d : d;
+    var idx = (view.y * 12 + (view.m - 1)) + stepM;
+    view = { y: Math.floor(idx / 12), m: idx % 12 + 1 };
+    render();
+  }
+  function render(){
+    var y = view.y, m = view.m, len = monthLength(y, m), first = weekdayIndex(y, m, 1);
+    document.getElementById('faCalTitle').textContent = FA_MONTHS[m - 1] + ' ' + fa(y);
+    var html = '';
+    for (var i = 0; i < first; i++) html += '<button type="button" class="blank" tabindex="-1"></button>';
+    var t = todayParts();
+    for (var d = 1; d <= len; d++) {
+      var cls = [];
+      if (t.y === y && t.m === m && t.d === d) cls.push('today');
+      if (picked && picked.y === y && picked.m === m && picked.d === d) cls.push('sel');
+      html += '<button type="button" data-fday="' + d + '" class="' + cls.join(' ') + '">' + fa(d) + '</button>';
+    }
+    document.getElementById('faCalDays').innerHTML = html;
+  }
+  function position(){
+    if (!target || !cal) return;
+    cal.style.visibility = 'hidden'; cal.style.display = 'block';
+    var r = target.getBoundingClientRect();
+    var ch = cal.offsetHeight, cw = cal.offsetWidth;
+    var top = r.bottom + 6;
+    if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 6);
+    var left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - cw - 8));
+    cal.style.top = top + 'px'; cal.style.left = left + 'px'; cal.style.visibility = 'visible';
+  }
+  function isDateField(el){
+    if (!el || !el.getAttribute) return false;
+    var k = el.getAttribute('data-k') || el.getAttribute('data-key') || '';
+    if (k === 'plantDate' || k === 'lastVisit') return true;                 /* پروژه و قطعه */
+    if (/^(f|s|n):(\d+:)*(date|nextDate)$/.test(k)) return true;            /* تاریخ بازدید، ارسال نمونه، تغذیه، بازدید بعدی */
+    if (el.getAttribute('data-fadate') === '1') return true;                /* هر خانهٔ دیگری که بعدها لازم شود */
+    return false;
+  }
+  function openCal(el){
+    target = el;
+    var cur = parseTyped(el.value) || todayParts();
+    picked = parseTyped(el.value);
+    view = { y: picked ? picked.y : cur.y, m: picked ? picked.m : cur.m };
+    ensureCal(); render(); position();
+    el.classList.add('fa-date-on');
+  }
+  function closeCal(){
+    if (target) target.classList.remove('fa-date-on');
+    target = null; picked = null;
+    if (cal) cal.style.display = 'none';
+  }
+  function commit(y, m, d, closeAfter){
+    if (!target) return;
+    target.value = y + '/' + pad2(m) + '/' + pad2(d);
+    try { target.value = fa(target.value); } catch (e) {}
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    picked = { y: y, m: m, d: d };
+    if (closeAfter !== false) closeCal(); else { render(); position(); }
+  }
+  function clearDate(){
+    if (!target) return;
+    target.value = '';
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    picked = null; render();
+  }
+  document.addEventListener('focusin', function(e){ if (isDateField(e.target)) openCal(e.target); }, true);
+  document.addEventListener('mousedown', function(e){
+    if (!target) return;
+    var t = e.target;
+    if (cal && (cal === t || cal.contains(t))) return;
+    if (t === target) return;
+    closeCal();
+  }, true);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeCal(); }, true);
+  document.addEventListener('scroll', function(e){ if (!target) return; if (cal && cal.contains(e.target)) return; closeCal(); }, true);
+  window.addEventListener('resize', closeCal);
+})();
+
 </script>
 <script>
 
