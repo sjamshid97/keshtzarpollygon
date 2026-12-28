@@ -1455,7 +1455,7 @@
 <script>
 /* ---------- ذخیره‌سازی ---------- */
 const STORE_KEY = 'seed_coord_notebook_v1';
-const APP_VERSION = '2.11.7';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
+const APP_VERSION = '2.11.8';   // tools/release.py این عدد را در همهٔ جاهای لازم یکسان می‌کند
 let state = { projects: [], activeId: null };
 
 let storageOK = true;
@@ -1490,7 +1490,7 @@ function visitsSig(pl){
   for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return vs.length + ':' + (h >>> 0).toString(16);
 }
-function sigPlot(pl){ return JSON.stringify([pl.name,pl.code,pl.variety,pl.seedClass,pl.plantDate,pl.seedRate,pl.lastVisit,pl.points,pl.holes,pl.locked, visitsSig(pl)]); }
+function sigPlot(pl){ return JSON.stringify([pl.name,pl.code,pl.variety,pl.seedClass,pl.plantDate,pl.seedRate,pl.transplantRate||'',pl.lastVisit,pl.points,pl.holes,pl.locked, visitsSig(pl)]); }
 function initHash(){
   Object.keys(SIG).forEach(k=>delete SIG[k]);
   (state.projects||[]).forEach(p=>{
@@ -1988,7 +1988,7 @@ function sumCardHtml(p){
       <td class="name">${esc(pl.name||('قطعه '+(i+1)))}</td>
       <td>${esc(pl.code||'—')}</td>
     <td class="u-nowrap">${esc(pl.plantDate||'—')}</td>
-    <td dir="ltr">${esc(pl.seedRate||'—')}</td>
+      <td dir="auto" class="u-fs11">${esc(plotSeedText(pl)||'—')}</td>
     <td class="u-nowrap">${esc(pl.lastVisit||'—')}</td>
       <td dir="ltr">${ok ? faFixed(net/10000, net/10000 < 1 ? 3 : 2) : '—'}</td>
       <td dir="ltr">${ok ? Math.round(net).toLocaleString('fa-IR') : '—'}</td>
@@ -2013,7 +2013,7 @@ function sumCardHtml(p){
     <div class="u-scroll">
       <table class="sumtable">
         <thead><tr>
-          <th>#</th><th>نام قطعه</th><th>کد</th><th>تاریخ کشت</th><th>بذر (kg/ha)</th><th>آخرین بازدید</th>
+          <th>#</th><th>نام قطعه</th><th>کد</th><th>تاریخ کشت</th><th>بذر / نشا</th><th>آخرین بازدید</th>
           <th>مساحت (هکتار)</th><th>مساحت (م²)</th>
           <th>رأس</th><th>حفره</th><th>مرکز (عرض، طول)</th><th>خروجی</th>
         </tr></thead>
@@ -2140,6 +2140,10 @@ function projCardHtml(p, totalHa, completePlots){
             <div class="u-flex1"><label>سال زراعی</label><input type="text" value="${escAttr(p.year)}" data-input="proj:field" data-key="year" placeholder="۱۴۰۵-۱۴۰۴"></div>
           </div>
           <div class="row">
+            <div class="u-flex1"><label>تاریخ کشت</label><input type="text" value="${escAttr(p.plantDate||'')}" data-input="proj:field" data-key="plantDate" placeholder="۱۴۰۴/۱۰/۱۵"></div>
+            <div class="u-flex1"><label>آخرین بازدید (از بازدیدها و گزارش‌های کلی)</label><input type="text" value="${escAttr(projLastVisit(p)||'')}" disabled placeholder="با پر شدن هر گزارش ثبت می‌شود" title="تاریخ آخرین بازدیدِ ثبت‌شده روی این پروژه — از بازدید قطعه‌ها و گزارش‌های کلی؛ خودکار است"></div>
+          </div>
+          <div class="row">
             <div class="u-flex1"><label>تولیدکننده / شرکت</label><input type="text" value="${escAttr(p.owner)}" data-input="proj:field" data-key="owner"></div>
             <div class="u-flex1"><label>استان</label><input type="text" value="${escAttr(p.province)}" data-input="proj:field" data-key="province" placeholder="مثلاً خراسان رضوی"></div>
             <div class="u-flex1"><label>شهرستان / منطقه</label><input type="text" value="${escAttr(p.region||'')}" data-input="proj:field" data-key="region" placeholder="مثلاً نیشابور"></div>
@@ -2251,6 +2255,7 @@ function plotCardHtml(pl, i){
             <div class="u-flex1"><label>طبقه بذری</label><input type="text" value="${escAttr(pl.seedClass)}" data-input="plot:field" data-id="${pl.id}" data-key="seedClass" placeholder="پرورش مادری / گواهی‌شده"></div>
             <div class="u-flex1"><label>تاریخ کشت</label><input type="text" value="${escAttr(pl.plantDate)}" data-input="plot:field" data-id="${pl.id}" data-key="plantDate" placeholder="۱۴۰۴/۱۰/۱۵"></div>
             <div class="u-flex1"><label>بذر مصرفی (کیلوگرم در هکتار)</label><input class="u-ltr u-tar" type="text" inputmode="decimal" value="${escAttr(pl.seedRate||'')}" data-input="plot:field" data-id="${pl.id}" data-key="seedRate" placeholder="مثلاً ۱۲۰"></div>
+            <div class="u-flex1"><label>تعداد نشا در هکتار</label><input class="u-ltr u-tar" type="text" inputmode="numeric" value="${escAttr(pl.transplantRate||'')}" data-input="plot:field" data-id="${pl.id}" data-key="transplantRate" placeholder="مثلاً ۲۴۰۰۰"></div>
             <div class="u-flex1"><label>آخرین بازدید</label><input type="text" value="${escAttr(pl.lastVisit||'')}" data-input="plot:field" data-id="${pl.id}" data-key="lastVisit" placeholder="۱۴۰۵/۰۸/۱۰"></div>
           </div>
           <label>مختصات (هر خط یک نقطه: عرض جغرافیایی، طول جغرافیایی)</label>
@@ -4758,6 +4763,7 @@ async function visitWord(plotId, vid){
       ['کشاورز (بهره‌بردار)', pr.farmerName || '—', 'تاریخ بازدید', vGet(v, 'f:date') || '—'],
       ['محصول', pr.crop || '—', 'ساعت بازدید', vGet(v, 'f:time') || '—'],
       ['سال زراعی', pr.year || '—', 'نوع بازدید', vGet(v, 'f:type') || '—'],
+      ['تاریخ کشتِ پروژه', pr.plantDate || '—', 'آخرین بازدیدِ پروژه', projLastVisit(pr) || '—'],
       ['تعداد قطعات', vFa2(gPlots.length), 'مرحلهٔ رشد', vGet(v, 'f:stage') || '—'],
       ['مساحت کل پروژه', faFixed(gHa, 2) + ' هکتار', 'وضعیت هوا', vGet(v, 'f:weather') || '—'],
       ['شهرستان / منطقه', pr.region || pr.province || '—', 'بازدیدکننده', vGet(v, 'f:inspector') || '—'],
@@ -4765,10 +4771,11 @@ async function visitWord(plotId, vid){
     ], [3.6, 5.2, 3.4, 5.6], { labelCols:[0,2] }));
     if (gPlots.length) {
       blocks.push(vP('قطعات پروژه:', { size:V_TBL_SIZE, b:true, after:40 }));
-      blocks.push(vTbl([['#', 'نام قطعه', 'کد', 'رقم', 'طبقهٔ بذری', 'تاریخ کشت', 'مساحت (هکتار)'],
+      blocks.push(vTbl([['#', 'نام قطعه', 'کد', 'رقم', 'طبقهٔ بذری', 'تاریخ کشت', 'بذر / نشا', 'مساحت (هکتار)'],
         ...gPlots.map((x, i) => [vFa2(i + 1), x.name || '—', x.code || '—', x.variety || '—', x.seedClass || '—', x.plantDate || '—',
+          plotSeedText(x) || '—',
           netAreaM2(x) > 0 ? faFixed(netAreaM2(x) / 10000, 2) : '—'])],
-        [1.0, 4.2, 1.8, 3.2, 3.0, 2.4, 2.2], { head:true }));
+        [1.0, 3.2, 1.5, 2.8, 2.6, 2.3, 2.6, 1.8], { head:true }));
     }
   } else {
   blocks.push(vP('۱ — شناسنامهٔ قطعه و بازدید', V_HEAD));
@@ -4780,6 +4787,8 @@ async function visitWord(plotId, vid){
     ['طبقهٔ بذری', pl.seedClass || '—', 'مرحلهٔ رشد', vGet(v, 'f:stage') || '—'],
     ['مساحت قطعه', (typeof faFixed === 'function' ? faFixed(area, 2) : area.toFixed(2)) + ' هکتار', 'وضعیت هوا', vGet(v, 'f:weather') || '—'],
     ['تاریخ کشت', pl.plantDate || '—', 'بازدیدکننده', vGet(v, 'f:inspector') || '—'],
+    ['تاریخ کشتِ پروژه', pr.plantDate || '—', 'آخرین بازدیدِ پروژه', projLastVisit(pr) || '—'],
+    ['بذر / نشا در هکتار', plotSeedText(pl) || '—', 'جمع نرخ نشا', (plotTransplant(pl) !== null ? numFa(plotTransplant(pl), 0) + ' بوته/ha' : '—')],
     ['نوع قرارداد', pr.contractType || '—', 'ثبت در سامانه نظارت', vOfisCell(pr.ofisStatus)],
   ];
   blocks.push(vTbl(kv, [3.6, 5.2, 3.4, 5.6], { labelCols:[0,2] }));
@@ -4940,7 +4949,8 @@ async function visitWordAll(plotId){
   blocks.push(vP(String(pr.name || '') + ' · ' + String(pr.crop || '') + (gen ? '' : ' · قطعه ' + String(pl.code || '—'))
     + ' · ' + (pr.farmerName || '—'), { align:'center', size:22, after:120 }));
   blocks.push(vP('اطلاعات پروژه', V_HEAD));
-  blocks.push(vTbl([['نوع قرارداد', pr.contractType || '—', 'ثبت در سامانه نظارت', vOfisCell(pr.ofisStatus)]],
+  blocks.push(vTbl([['نوع قرارداد', pr.contractType || '—', 'ثبت در سامانه نظارت', vOfisCell(pr.ofisStatus)],
+    ['تاریخ کشتِ پروژه', pr.plantDate || '—', 'آخرین بازدیدِ پروژه', projLastVisit(pr) || '—']],
     [3.6, 5.2, 3.4, 5.6], { labelCols:[0,2] }));
   const rows = [['#', 'تاریخ', 'مرحلهٔ رشد', 'آفت/بیماری', 'توصیه‌ها', 'نتیجه بازدید', 'اجرای توصیهٔ قبل']];
   list.forEach((v, i) => {
@@ -5140,7 +5150,8 @@ async function initialWordAll(plotId){
   blocks.push(vP('کارنامهٔ گزارش‌های ارزیابی اولیه', { align:'center', size:34, b:true, color:'1F6F43', after:60 }));
   blocks.push(vP(String(pr.name || '') + ' · ' + String(pr.crop || '') + ' · ' + (pr.farmerName || '—'), { align:'center', size:22, after:120 }));
   blocks.push(vP('اطلاعات پروژه', V_HEAD));
-  blocks.push(vTbl([['نوع قرارداد', pr.contractType || '—', 'ثبت در سامانه نظارت', vOfisCell(pr.ofisStatus)]],
+  blocks.push(vTbl([['نوع قرارداد', pr.contractType || '—', 'ثبت در سامانه نظارت', vOfisCell(pr.ofisStatus)],
+    ['تاریخ کشتِ پروژه', pr.plantDate || '—', 'آخرین بازدیدِ پروژه', projLastVisit(pr) || '—']],
     [3.6, 5.2, 3.4, 5.6], { labelCols:[0,2] }));
   const rows = [['#', 'تاریخ', 'کارشناس', 'امتیاز', 'وضعیت زمین', 'محدودیت‌های اصلی']];
   list.forEach((v, i) => { const d = v.f || {};
@@ -5646,10 +5657,10 @@ function syncApply(data, source, opt){
     // پروژهٔ موجود
     const st_l = ip.updatedAt || 0, st_m = lp.updatedAt || 0;
     let projTouched = false;
-    if(ip.name || ip.crop || ip.year || ip.owner || ip.province || ip.notes || ip.ownerId || ip.ownerName || ip.memberIds){
+    if(ip.name || ip.crop || ip.year || ip.owner || ip.province || ip.notes || ip.ownerId || ip.ownerName || ip.memberIds || ip.plantDate){
       if(st_l > st_m){
         // فقط فیلدهای حاضر در دستگاه مقابل کپی شوند؛ نسخه‌های قدیمی فیلد تازه ندارند.
-        ['name','crop','year','owner','province','region','farmerName','farmerPhone','farmerCity','farmerNationalId','farmerAddress','notes','contractType','ofisStatus','ownerId','ownerName','memberIds'].forEach(k=>{
+        ['name','crop','year','owner','province','region','farmerName','farmerPhone','farmerCity','farmerNationalId','farmerAddress','notes','contractType','ofisStatus','ownerId','ownerName','memberIds','plantDate'].forEach(k=>{
           if(Object.prototype.hasOwnProperty.call(ip,k)) lp[k]=ip[k];
         });
         lp.updatedAt = st_l;
@@ -6918,7 +6929,7 @@ window.addEventListener('load', ()=>{
 async function addProject(){
   const name = await uiPrompt('نام پروژه / پرونده:', 'پروژه ' + (state.projects.length+1), { title:'پروژهٔ تازه', ok:'بساز' });
   if(name === null) return;
-  const p = { id:uid(), name: name || 'پروژه بدون نام', crop:'', year:'', owner:'', province:'', notes:'', createdAt: Date.now(), plots:[] };
+  const p = { id:uid(), name: name || 'پروژه بدون نام', crop:'', year:'', owner:'', province:'', notes:'', plantDate:'', createdAt: Date.now(), plots:[] };
   if(authOn()){ p.ownerId = AUTH.uid; p.ownerName = authWho(); p.memberIds = [AUTH.uid]; }   /* ۲٫۸٫۰: پروژه‌های تازه به نام سازنده ثبت می‌شوند */
   state.projects.push(p);
   state.activeId = p.id;
@@ -6981,7 +6992,7 @@ async function addPlot(){
   const p = activeProject(); if(!p) return;
   const name = await uiPrompt('نام قطعه:', 'قطعه ' + (p.plots.length+1), { title:'قطعهٔ تازه', ok:'بساز' });
   if(name === null) return;
-  p.plots.push({ id:uid(), name: name || ('قطعه '+(p.plots.length+1)), code:'', variety:'', seedClass:'', plantDate:'', seedRate:'', lastVisit:'',
+  p.plots.push({ id:uid(), name: name || ('قطعه '+(p.plots.length+1)), code:'', variety:'', seedClass:'', plantDate:'', seedRate:'', transplantRate:'', lastVisit:'',
     points:[], holes:[], mode:'geo', zone:40, north:true, warnings:[], raw:'', locked:false });
   save(); render();
 }
@@ -7586,7 +7597,7 @@ function importGeoJson(data, fallbackName){
       code: pr.plot_code || pr.code || '',
       variety: pr.variety || '',
       seedClass: pr.seed_class || pr.seedClass || '',
-      plantDate: pr.plant_date || '', seedRate: pr.seed_rate || pr.seedRate || '', lastVisit: pr.last_visit || pr.lastVisit || '',
+      plantDate: pr.plant_date || '', seedRate: pr.seed_rate || pr.seedRate || '', transplantRate: pr.transplant_rate || pr.transplantRate || '', lastVisit: pr.last_visit || pr.lastVisit || '',
       points: pts,
       holes: holes,
       locked: false,
@@ -7625,6 +7636,7 @@ function printProject(){
 </style></head><body>
   <h1>فهرست زمین‌های تولید بذر گواهی‌شده — ${esc(p.name)}</h1>
   <div class="meta">محصول: ${esc(p.crop||'-')} &nbsp;|&nbsp; سال زراعی: ${esc(p.year||'-')} &nbsp;|&nbsp; تولیدکننده: ${esc(p.owner||'-')} &nbsp;|&nbsp; استان/شهرستان: ${esc(p.province||'-')}<br>
+  تاریخ کشت: ${esc(p.plantDate||'-')} &nbsp;|&nbsp; آخرین بازدید: ${esc(projLastVisit(p)||'-')}<br>
   توضیحات: ${esc(p.notes||'-')}<br>تاریخ چاپ: ${new Date().toLocaleDateString('fa-IR')}</div>
   <table><thead><tr><th>#</th><th>نام قطعه</th><th>مساحت خالص (هکتار)</th><th>تعداد حفره</th><th>تعداد رأس</th><th>مرکز (عرض، طول)</th><th>UTM زون | E / N</th></tr></thead>
   <tbody>${rows}</tbody></table>
@@ -7891,12 +7903,12 @@ function demoData(){
     province:'تهران', region:'ورامین', farmerName:'محمد رضایی', farmerPhone:'۰۹۱۲۳۴۵۶۷۸۹',
     farmerCity:'ورامین — روستای نمونه', farmerNationalId:'0012345678',
     farmerAddress:'ورامین، بخش مرکزی، روستای نمونه، پلاک ۱۲',
-    notes:'طبقه بذری مادری — مجوز شماره …', createdAt: Date.now(), plots:[
+    notes:'طبقه بذری مادری — مجوز شماره …', plantDate:'۱۴۰۴/۱۰/۱۵', createdAt: Date.now(), plots:[
     { id:uid(), name:'قطعه شمالی', code:'03', variety:'چمران', seedClass:'پرورش مادری', plantDate:'۱۴۰۴/۱۰/۱۵',
-      seedRate:'۱۲۰', lastVisit:'۱۴۰۵/۰۸/۱۰', points:pts,
+      seedRate:'۱۲۰', transplantRate:'۲۲۰۰۰', lastVisit:'۱۴۰۵/۰۸/۱۰', points:pts,
       holes:[[[35.7008,51.4033],[35.7009,51.4039],[35.7005,51.4040],[35.7004,51.4034]]], mode:'geo', zone:40, north:true, warnings:[], raw:'', locked:false },
     { id:uid(), name:'قطعه جنوبی', code:'04', variety:'چمران', seedClass:'پرورش مادری', plantDate:'۱۴۰۴/۱۰/۲۰',
-      seedRate:'۱۰۵', lastVisit:'۱۴۰۵/۰۷/۲۸', points:pts2, holes:[], mode:'geo', zone:40, north:true, warnings:[], raw:'', locked:false }
+      seedRate:'۱۰۵', transplantRate:'', lastVisit:'۱۴۰۵/۰۷/۲۸', points:pts2, holes:[], mode:'geo', zone:40, north:true, warnings:[], raw:'', locked:false }
   ]};
   if(authOn()){ p.ownerId = AUTH.uid; p.ownerName = authWho(); p.memberIds = [AUTH.uid]; }   /* ۲٫۸٫۰ */
   state.projects.push(p); state.activeId = p.id;
@@ -7922,25 +7934,68 @@ function plotSeed(pl){
   const v = parseFloat(raw.replace(/[^0-9.]/g, ''));
   return isNaN(v) ? null : v;
 }
+/* تعداد نشا/بوتهٔ کاشته‌شده در هکتار (برای محصولات نشایی مثل تربچه و چغندرقند)؛ واحدِ دومِ «بذر مصرفی» */
+function plotTransplant(pl){
+  const raw = (typeof latinDigits === 'function' ? latinDigits(String(pl.transplantRate||'')) : String(pl.transplantRate||''));
+  const v = parseFloat(raw.replace(/[^0-9.]/g, ''));
+  return isNaN(v) ? null : v;
+}
+/* فقط آن واحدی که پر شده نشان داده می‌شود؛ هر دو هم پر باشد هر دو می‌آید */
+function plotSeedText(pl){
+  const parts = [];
+  const s = plotSeed(pl); if(s !== null && s > 0) parts.push(numFa(s, 0) + ' kg/ha بذر');
+  const t = plotTransplant(pl); if(t !== null && t > 0) parts.push(numFa(t, 0) + ' نشا/بوته در هکتار');
+  return parts.join(' · ');
+}
+/* آخرین بازدیدِ پروژه: هم بازدیدهای قطعه‌ها، هم گزارش‌های کلی پروژه (هر دو «بازدید» حساب می‌شوند) */
+function projLastVisit(p){
+  let last = '', lastKey = '';
+  const scan = (d) => { d = String(d||'').trim(); if(!d) return; const dk = gDateKey(d); if(dk > lastKey){ lastKey = dk; last = d; } };
+  (p && Array.isArray(p.visits) ? p.visits : []).forEach(v => { if(v && v.kind !== 'init') scan(v.f && v.f.date); });
+  (p && Array.isArray(p.plots) ? p.plots : []).forEach(pl => { if(!pl) return;
+    scan(pl.lastVisit);
+    (Array.isArray(pl.visits) ? pl.visits : []).forEach(v => { if(v && v.kind !== 'init') scan(v.f && v.f.date); });
+  });
+  return last;
+}
 function projectStats(p){
   const plots = p.plots || [];
-  let m2 = 0, seedSum = 0, seedN = 0, last = '', lastKey = '', from = '', to = '', fromKey = '', toKey = '';
+  let m2 = 0, seedSum = 0, seedN = 0, trSum = 0, trN = 0, last = '', lastKey = '', from = '', to = '', fromKey = '', toKey = '';
   plots.forEach(pl => {
     try{ m2 += netAreaM2(pl); }catch(e){}
     const s = plotSeed(pl); if(s !== null && s > 0){ seedSum += s; seedN++; }
+    const t = plotTransplant(pl); if(t !== null && t > 0){ trSum += t; trN++; }
     const d = (pl.plantDate||'').trim(), dk = gDateKey(d);
     if(d){ if(!fromKey || dk < fromKey){ fromKey = dk; from = d; } if(dk > toKey){ toKey = dk; to = d; } }
-    const v = (pl.lastVisit||'').trim(), vk = gDateKey(v);
-    if(v){ if(!lastKey || vk > lastKey){ lastKey = vk; last = v; } }
   });
+  /* «گزارش کلی پروژه» هم یک بازدید حساب می‌شود و تاریخِ آخرین آن در «آخرین بازدیدِ پروژه» می‌آید؛ تاریخ کشتِ خودِ پروژه اگر ثبت شده باشد همان مبناست */
+  (p && Array.isArray(p.visits) ? p.visits : []).forEach(v => { if(v && v.kind !== 'init'){ const d = String((v.f && v.f.date) || '').trim(); const dk = gDateKey(d); if(d && dk > lastKey){ lastKey = dk; last = d; } } });
+  plots.forEach(pl => { (Array.isArray(pl.visits) ? pl.visits : []).forEach(v => { if(v && v.kind !== 'init'){ const d = String((v.f && v.f.date) || '').trim(); const dk = gDateKey(d); if(d && dk > lastKey){ lastKey = dk; last = d; } } });
+    const v = (pl.lastVisit||'').trim(), vk = gDateKey(v); if(v && vk > lastKey){ lastKey = vk; last = v; } });
+  /* تاریخ کشتِ پروژه (اگر پر شده) مبنای «تاریخ کشت» گزارش‌هاست؛ وگرنه بازهٔ کشت قطعه‌ها */
+  const pPlant = (p && String(p.plantDate||'').trim()) || '';
+  if (pPlant) { from = pPlant; to = pPlant; }
   return { plots: plots.length, ha: m2/10000, m2,
            seedAvg: seedN ? seedSum/seedN : null, seedN,
-           plantFrom: from, plantTo: to, last };
+           trAvg: trN ? trSum/trN : null, trN,
+           plantFrom: from, plantTo: to, last, pPlantDate: pPlant };
+}
+function stSeedAvgText(st){
+  const parts = [];
+  if(st && st.seedAvg !== null) parts.push(numFa(st.seedAvg, 0) + ' kg/ha بذر');
+  if(st && st.trAvg !== null) parts.push(numFa(st.trAvg, 0) + ' نشا/بوته در هکتار');
+  return parts.length ? parts.join(' · ') : '—';
+}
+function plantCellText(st){
+  if(st.pPlantDate) return st.pPlantDate;
+  return (st.plantFrom && st.plantTo && st.plantFrom !== st.plantTo) ? st.plantFrom + ' – ' + st.plantTo : (st.plantFrom || '—');
 }
 function avgSeedText(p){
   const st = projectStats(p);
-  if(st.seedAvg === null) return 'بذر: —';
-  return 'میانگین بذر: ' + numFa(st.seedAvg, 0) + ' kg/ha';
+  const parts = [];
+  if(st.seedAvg !== null) parts.push('میانگین بذر: ' + numFa(st.seedAvg, 0) + ' kg/ha');
+  if(st.trAvg !== null) parts.push('میانگین نشا: ' + numFa(st.trAvg, 0) + ' بوته/ha');
+  return parts.length ? parts.join(' · ') : 'بذر/نشا: —';
 }
 function renderKPIs(){
   const ps = (typeof state !== 'undefined' && state.projects) ? state.projects : [];
@@ -7975,8 +8030,7 @@ function reportTableHTML(){
   const body = rows.map((r, i) => {
     const p = r.p, st = r.st;
     const region = [p.province||'', p.region||''].filter(Boolean).join(' / ') || '—';
-    const plant = (st.plantFrom && st.plantTo && st.plantFrom !== st.plantTo)
-      ? st.plantFrom + ' – ' + st.plantTo : (st.plantFrom || '—');
+    const plant = plantCellText(st);
     return '<tr>' +
       '<td>' + numFa(i+1) + '</td>' +
       '<td class="n">' + esc(p.name||'—') + '</td>' +
@@ -7987,13 +8041,13 @@ function reportTableHTML(){
       '<td dir="ltr">' + (st.ha ? numFa(st.ha, 2) : '—') + '</td>' +
       '<td>' + numFa(st.plots) + '</td>' +
       '<td class="u-nowrap">' + esc(plant) + '</td>' +
-      '<td dir="ltr">' + (st.seedAvg === null ? '—' : numFa(st.seedAvg, 0)) + '</td>' +
+      '<td class="u-fs11">' + esc(stSeedAvgText(st)) + '</td>' +
       '<td class="u-nowrap">' + esc(st.last||'—') + '</td>' +
       '</tr>';
   }).join('');
   const head = '<tr><th>#</th><th>نام پروژه / پرونده</th><th>محصول</th><th>منطقه (استان / شهرستان)</th>' +
                '<th>کشاورز</th><th>تماس</th><th>مساحت (هکتار)</th><th>قطعه</th>' +
-               '<th>تاریخ کشت</th><th>بذر (kg/ha)</th><th>آخرین بازدید</th></tr>';
+               '<th>تاریخ کشت</th><th>بذر / نشا</th><th>آخرین بازدید</th></tr>';
   const foot = '<tr><td colspan="6">مجموع ' + numFa(rows.length) + ' پروژه</td>' +
                '<td dir="ltr">' + numFa(ha, 2) + '</td><td>' + numFa(plots) + '</td>' +
                '<td colspan="3">—</td></tr>';
@@ -8018,7 +8072,7 @@ function openProjectReport(){
           '<span class="b2">دارای آخرین بازدید: <b>' + numFa(visited) + ' از ' + numFa(rows.length) + '</b></span>' +
         '</div>' +
         '<div class="u-scroll">' + reportTableHTML() + '</div>' +
-        '<div class="hint u-mt8">مساحت‌ها خالص (بدون حفره‌ها) است. «تاریخ کشت» بازهٔ قطعات همان پروژه و «بذر» میانگین قطعات است.</div>' +
+        '<div class="hint u-mt8">مساحت‌ها خالص (بدون حفره‌ها) است. «تاریخ کشت» تاریخ کشتِ پروژه (در غیر این صورت بازهٔ کشتِ قطعه‌ها) و «بذر / نشا» میانگینِ قطعه‌های پر شده است؛ فقط واحدی که پر شده نشان داده می‌شود.</div>' +
       '</div>' +
       '<div class="f">' +
         '<button class="primary" data-act="rep:print">🖨 چاپ / PDF</button>' +
@@ -8038,7 +8092,7 @@ function closeProjectReport(){
 }
 function projectReportCsv(){
   const rows = reportData();
-  const head = ['ردیف','نام پروژه','محصول','استان','شهرستان/منطقه','کشاورز','تلفن','مساحت (هکتار)','تعداد قطعه','تاریخ کشت از','تاریخ کشت تا','بذر میانگین (kg/ha)','آخرین بازدید'];
+  const head = ['ردیف','نام پروژه','محصول','استان','شهرستان/منطقه','کشاورز','تلفن','مساحت (هکتار)','تعداد قطعه','تاریخ کشت از','تاریخ کشت تا','بذر/نشا','آخرین بازدید'];
   const lines = [head.join(',')];
   rows.forEach((r, i) => {
     const p = r.p, st = r.st;
@@ -8047,7 +8101,7 @@ function projectReportCsv(){
     lines.push([
       i+1, q(p.name||''), q(p.crop||''), q(p.province||''), q(p.region||''), q(p.farmerName||''), q(lat(p.farmerPhone)),
       st.ha ? st.ha.toFixed(2) : '', st.plots, q(lat(st.plantFrom)), q(lat(st.plantTo)),
-      st.seedAvg === null ? '' : st.seedAvg.toFixed(0), q(lat(st.last))
+      q(stSeedAvgText(st) === '—' ? '' : stSeedAvgText(st)), q(lat(st.last))
     ].join(','));
   });
   const name = 'گزارش-پروژه‌ها_' + ((typeof stamp === 'function') ? stamp() : Date.now()) + '.csv';
@@ -8061,13 +8115,12 @@ function projectReportPrint(){
   const body = rows.map((r, i) => {
     const p = r.p, st = r.st;
     const region = [p.province||'', p.region||''].filter(Boolean).join(' / ') || '-';
-    const plant = (st.plantFrom && st.plantTo && st.plantFrom !== st.plantTo)
-      ? st.plantFrom + ' – ' + st.plantTo : (st.plantFrom || '-');
+    const plant = plantCellText(st);
     const lat = s => (typeof latinDigits === 'function' ? latinDigits(String(s||'')) : String(s||''));
     return '<tr><td>' + (i+1) + '</td><td class="r">' + esc(p.name||'-') + '</td><td>' + esc(p.crop||'-') + '</td>' +
       '<td>' + esc(region) + '</td><td>' + esc(p.farmerName||'-') + '</td><td dir="ltr">' + esc(lat(p.farmerPhone)) + '</td>' +
       '<td>' + (st.ha ? st.ha.toFixed(2) : '-') + '</td><td>' + st.plots + '</td>' +
-      '<td>' + esc(lat(plant)) + '</td><td>' + (st.seedAvg === null ? '-' : st.seedAvg.toFixed(0)) + '</td>' +
+      '<td>' + esc(lat(plant)) + '</td><td>' + esc(stSeedAvgText(st)) + '</td>' +
       '<td>' + esc(lat(st.last||'-')) + '</td></tr>';
   }).join('');
   const win = window.open('', '_blank');
@@ -8082,7 +8135,7 @@ function projectReportPrint(){
     '<h1>گزارش پروژه‌ها — دفترچهٔ مختصات زمین‌های تولید بذر</h1>' +
     '<div class="sub">تاریخ گزارش: ' + new Date().toLocaleDateString('fa-IR') + ' &nbsp;|&nbsp; ' + rows.length + ' پروژه &nbsp;|&nbsp; ' + plots + ' قطعه &nbsp;|&nbsp; مجموع ' + ha.toFixed(2) + ' هکتار</div>' +
     '<table><thead><tr><th>#</th><th>نام پروژه</th><th>محصول</th><th>منطقه</th><th>کشاورز</th><th>تماس</th>' +
-    '<th>مساحت (هکتار)</th><th>قطعه</th><th>تاریخ کشت</th><th>بذر (kg/ha)</th><th>آخرین بازدید</th></tr></thead>' +
+    '<th>مساحت (هکتار)</th><th>قطعه</th><th>تاریخ کشت</th><th>بذر / نشا</th><th>آخرین بازدید</th></tr></thead>' +
     '<tbody>' + body + '</tbody>' +
     '<tfoot><tr><td colspan="6">مجموع</td><td>' + ha.toFixed(2) + '</td><td>' + plots + '</td><td colspan="3">-</td></tr></tfoot>' +
     '</table><div class="sub u-mt8">مساحت‌ها خالص (بدون حفره) — طراحی و توسعه: سجاد جمشیدپور</div>' +
@@ -8948,7 +9001,7 @@ const MP = (function(){
     if(DRAFT.pts.length < 3) return toast('حداقل ۳ نقطه لازم است');
     const proj = ensureProject();
     const pl = { id: uid(), name:'قطعه ' + ((proj.plots||[]).length + 1), code:'', variety:'', seedClass:'',
-      plantDate:'', seedRate:'', lastVisit:'', points: DRAFT.pts.map(p=>[+p[0].toFixed(7), +p[1].toFixed(7)]), holes: [], mode:'geo',
+      plantDate:'', seedRate:'', transplantRate:'', lastVisit:'', points: DRAFT.pts.map(p=>[+p[0].toFixed(7), +p[1].toFixed(7)]), holes: [], mode:'geo',
       zone: 40, north: true, warnings: [], raw:'', locked:false, updatedAt: Date.now() };
     proj.plots.push(pl);
     DRAFT.on = false; DRAFT.pts = [];
@@ -9679,7 +9732,7 @@ const MP = (function(){
     if(state.activeId !== proj.id){ state.activeId = proj.id; }
     const n = (proj.plots||[]).length + 1;
     const pl = { id: (typeof uid === 'function' ? uid() : ('pl' + Date.now())), name: 'قطعهٔ ' + n.toLocaleString('fa-IR'),
-      code:'', variety:'', seedClass:'', plantDate:'', seedRate:'', lastVisit:'', points:[], holes:[], mode:'geo', zone:40, north:true,
+      code:'', variety:'', seedClass:'', plantDate:'', seedRate:'', transplantRate:'', lastVisit:'', points:[], holes:[], mode:'geo', zone:40, north:true,
       warnings:[], raw:'', locked:false };
     (proj.plots = proj.plots || []).push(pl);
     save(); if(typeof render==='function') render();
