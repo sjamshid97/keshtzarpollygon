@@ -99,13 +99,28 @@ S.ok(names.length >= 22 && JSON.stringify(names) === JSON.stringify(Object.keys(
    ۴) فشرده‌سازی عکس از ۱۲۸۰px/کیفیت ۰٫۷ به ۲۰۴۸px/کیفیت ۰٫۸۵ تغییر کرد (خواستهٔ مدیر: چاپ A4 بی‌نقص).
       پیامد: «kb» عکس در خروجی‌ها (۸ → ۱۴)؛ بایت فشردهٔ jpg داخل پشتیبان کامل و word/media/photo0.jpg؛
       و اثرانگشت‌های محتوایی بازدید (vRevision: «a:b:طول‌رشته» که در فهرست _anc هر بازدید می‌نشینند)
-      چون طول رشتهٔ canonical دقیقاً ۱ بایت بیشتر شده است. مقایسه‌ها این نشانه‌ها را نرمال می‌کنند. */
+      چون طول رشتهٔ canonical دقیقاً ۱ بایت بیشتر شده است. مقایسه‌ها این نشانه‌ها را نرمال می‌کنند.
+   ۵) نسخهٔ ۲٫۱۱٫۸: فیلد تازهٔ «تاریخ کشتِ پروژه» (project.plantDate، خالی)، خط «تاریخ کشت / آخرین بازدید»
+      در چاپِ پروژه، و ستون ترکیبی «بذر / نشا» در CSV و چاپِ «گزارش پروژه‌ها» (هر قطعه فقط واحد پرشده را نشان می‌دهد). */
 const REV = /[0-9a-f]{1,8}:[0-9a-f]{1,8}:\d+/g;   /* vRevision: a:b:len — تابع محتواست؛ با تغییر kb عکس تغییر می‌کند */
+/* تفاوت‌های خواسته‌شدهٔ ۲٫۱۱٫۸: «تاریخ کشتِ پروژه» (فیلد تازه، همیشه با مقدار خالی برای پروژهٔ تست)،
+   خط «تاریخ کشت / آخرین بازدید» در چاپِ پروژه، و ستون ترکیبی «بذر / نشا» در CSV و چاپِ «گزارش پروژه‌ها». */
+const PRINT_LINE = /  تاریخ کشت: [^\n]*<br>\n/g;
+const COL_HDR = /بذر\/نشا|<th>بذر \/ نشا<\/th>/g;
+/* فقط آن واحدی که پر شده — هر دوِ سرستون‌ها و سلول‌های ترکیبی به نسخهٔ قبل عادی‌سازی می‌شوند */
+const normNew = s => s
+  .replace(/\s*"plantDate":\s*"",(?=\s*"createdAt")/g, '')     /* فیلد تازهٔ تاریخ کشتِ پروژه (خالی) */
+  .replace(/\s*"transplantRate":\s*"",(?=\s*"lastVisit")/g, '') /* فیلد تازهٔ نرخ نشا (خالی) */
+  .replace(PRINT_LINE, '')
+  .replace(COL_HDR, m => m.startsWith('<th') ? '<th>بذر (kg/ha)</th>' : 'بذر میانگین (kg/ha)')
+  .replace(/"۱۸۰ kg\/ha بذر"/g, '180')                          /* سلول ترکیبی CSV (نقل‌قول‌دار) */
+  .replace(/,"180",/g, ',180,')                                 /* همان سلول، بدون نقل‌قول مثل قبل */
+  .replace(/۱۸۰ kg\/ha بذر/g, '180');                           /* همان سلول در چاپ/HTML */
 const normBackup = buf => { const o = JSON.parse(buf.toString('utf8')); o.appVersion = 'X';
   let sigs = 0, photos = 0; (o.media || []).forEach(m => { if (m.kind === 'sigs') { sigs++; m.size = 0; m.crc = 0; m.data = ''; }
     else if (m.kind === 'photos') { photos++; m.size = 0; m.crc = 0; m.data = ''; } });
   const strip = t => t.replace(/\n\s*"nrecs":\s*\[\],?/g, '').replace(/"nrecs":\s*\[\],?/g, '');   /* nrecs: فیلد تازهٔ «توصیه‌های تغذیه‌ای و کودی» (خواسته‌شده) */
-  return { text: strip(JSON.stringify(o).replace(REV, 'rev').replace(/"kb":\d+/g, '"kb":#')), sigs, photos }; };
+  return { text: normNew(strip(JSON.stringify(o).replace(REV, 'rev').replace(/"kb":\d+/g, '"kb":#'))), sigs, photos }; };
 for (const k of names) {
   const a = O[k], b = N[k] || Buffer.alloc(0);
   if (/\.docx$/.test(k)) { const za = unzip(a), zb = unzip(b); const parts = Object.keys(za);
@@ -115,7 +130,7 @@ for (const k of names) {
       k + ': همان ' + parts.length + ' بخش؛ فقط متن سند، تصویر امضا و بایت فشردهٔ عکس عوض شده (خواسته‌شده)', { parts, other: Object.keys(zb), diff }); }
   else if (/پشتیبان کامل/.test(k)) { const x = normBackup(a), y = normBackup(b);
     S.ok(x.text === y.text && x.sigs === 1 && y.sigs === 1 && x.photos === y.photos, k + ': جز شمارهٔ نسخه، تصویر امضا و فشرده‌سازی عکس همان است', { same: x.text === y.text, sigs: [x.sigs, y.sigs], photos: [x.photos, y.photos] }); }
-  else { const kbNorm = buf => buf.toString('utf8').replace(/"kb":\s*\d+/g, '"kb":#').replace(REV, 'rev').replace(/\n\s*"nrecs":\s*\[\],?/g, '').replace(/"nrecs":\s*\[\],?/g, '');   /* nrecs تازه است (خواسته‌شده) */
+  else { const kbNorm = buf => normNew(buf.toString('utf8').replace(/"kb":\s*\d+/g, '"kb":#').replace(REV, 'rev').replace(/\n\s*"nrecs":\s*\[\],?/g, '').replace(/"nrecs":\s*\[\],?/g, ''));   /* nrecs تازه است (خواسته‌شده) */
     const xa = kbNorm(a), xb = kbNorm(b);
     let at = -1; if (xa !== xb) { const n = Math.min(xa.length, xb.length); at = n; for (let i = 0; i < n; i++) if (xa[i] !== xb[i]) { at = i; break; } }
     S.ok(at < 0 && a.length > 20, k + ' (' + a.length + ' بایت)', at >= 0 ? { at, old: xa.slice(Math.max(0, at - 60), at + 80), new: xb.slice(Math.max(0, at - 60), at + 80) } : 'خالی'); }
